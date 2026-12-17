@@ -3,7 +3,11 @@
 ; itens.txt e config.txt NÃO vão no instalador: o app cria na 1ª execução, então
 ; reinstalar/atualizar/desinstalar nunca apaga os dados do usuário.
 
-#define AppVersao "1.0.0"
+; versão lida de inventariar\versao.py (linha: VERSAO = "x.y.z"), fonte única
+#define ArqVersao FileOpen(AddBackslash(SourcePath) + "..\inventariar\versao.py")
+#define LinhaVersao FileRead(ArqVersao)
+#expr FileClose(ArqVersao)
+#define AppVersao Copy(LinhaVersao, Pos('"', LinhaVersao) + 1, RPos('"', LinhaVersao) - Pos('"', LinhaVersao) - 1)
 
 [Setup]
 AppId={{8F3B2C1A-6D4E-4B7F-9A2E-1C5D7E9F0A3B}
@@ -37,4 +41,5 @@ Name: "{group}\Inventariar"; Filename: "{app}\Inventariar.exe"
 Name: "{autodesktop}\Inventariar"; Filename: "{app}\Inventariar.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Inventariar.exe"; Description: "{cm:LaunchProgram,Inventariar}"; Flags: nowait postinstall skipifsilent
+; sem skipifsilent: na atualização automática (/SILENT) o app reabre sozinho
+Filename: "{app}\Inventariar.exe"; Description: "{cm:LaunchProgram,Inventariar}"; Flags: nowait postinstall

@@ -2,13 +2,16 @@
 import os
 import subprocess
 import sys
+import threading
 import tkinter as tk
 from decimal import Decimal
 from pathlib import Path
 from tkinter import messagebox, ttk
 
 from orcamento import buscar, carregar_itens, formatar_brl, formatar_numero, ler_decimal, subtotal_linha, totais
+import atualizacao
 from pdf import gerar_pdf
+from versao import VERSAO
 
 # instalado: arquivos ao lado do .exe; em desenvolvimento: ao lado deste arquivo
 PASTA = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
@@ -105,6 +108,47 @@ class App:
 
         self.recarregar()
         self.atualizar_totais()
+        self.em_segundo_plano(lambda: atualizacao.verificar(VERSAO), self.oferecer_atualizacao)
+
+    def em_segundo_plano(self, tarefa, depois):
+        """Roda tarefa numa thread sem travar a tela; chama depois(resultado ou exceção) na thread da tela."""
+        resultado = []
+
+        def rodar():
+            try:
+                resultado.append(tarefa())
+            except Exception as e:
+                resultado.append(e)
+
+        t = threading.Thread(target=rodar, daemon=True)
+        t.start()
+
+        def esperar():  # Tkinter só pode ser usado na thread principal
+            if t.is_alive():
+                self.root.after(300, esperar)
+            else:
+                depois(resultado[0])
+        self.root.after(300, esperar)
+
+    def oferecer_atualizacao(self, nova):
+        if not nova:
+            return
+        versao, url = nova
+        if not messagebox.askyesno(TITULO, f"Nova versão {versao} disponível (você usa a {VERSAO}).\n\n"
+                                           "Atualizar agora? O Inventariar será fechado e aberto de novo; "
+                                           "o orçamento que estiver na tela será perdido.", parent=self.root):
+            return
+        self.root.config(cursor="watch")
+        self.root.title(f"{TITULO} - baixando atualização...")
+        self.em_segundo_plano(lambda: atualizacao.baixar(url), self.instalar_atualizacao)
+
+    def instalar_atualizacao(self, instalador):
+        self.root.config(cursor="")
+        self.root.title(f"{TITULO} {VERSAO}")
+        if isinstance(instalador, Exception):
+            return self.erro(f"Não foi possível baixar a atualização:\n{instalador}\n\nTente de novo mais tarde.")
+        subprocess.Popen([str(instalador), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"])
+        self.root.destroy()
 
     def erro(self, texto):
         messagebox.showerror(TITULO, texto, parent=self.root)
@@ -226,7 +270,7 @@ def main():
     except (AttributeError, OSError):
         pass
     root = tk.Tk()
-    root.title(TITULO)
+    root.title(f"{TITULO} {VERSAO}")
     root.minsize(900, 500)
     App(root)
     root.mainloop()

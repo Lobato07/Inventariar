@@ -68,8 +68,12 @@ inventariar/
   main.py        # GUI Tkinter
   orcamento.py   # leitura do itens.txt + cálculos (sem GUI, testável)
   pdf.py         # geração do PDF
+  atualizacao.py # verifica/baixa atualização (GitHub Releases)
+  versao.py      # VERSAO, fonte única da versão
 tests/
   test_orcamento.py
+  test_pdf.py
+  test_atualizacao.py
 installer/
   inventariar.iss  # script Inno Setup
 ```
@@ -106,10 +110,15 @@ Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` �
 - Instalador: sem administrador (`PrivilegesRequired=lowest`), pasta sugerida `Documentos\Inventariar` (usuário pode trocar), em pt-BR, atalho na área de trabalho (marcado por padrão) e no menu Iniciar, opção de abrir ao final. Versão 1.0.0.
 - Instalador exclui `itens.txt`, `config.txt` e `orcamentos/` vindos de `dist\` (`Excludes`), caso o `.exe` tenha sido testado lá.
 - Se o app não conseguir gravar o `config.txt` ao abrir, mostra mensagem explicando (em vez de fechar sem aviso).
+- Atualização automática: ao abrir, o app consulta a última Release do repositório público `Lobato07/Inventariar` no GitHub; se houver versão nova, **pergunta antes** e, se o usuário aceitar, baixa o `Inventariar-Setup.exe` e instala.
+  - Verificação em thread (não atrasa a abertura); sem internet/erro = segue sem avisar. Só aceita instalador vindo de `github.com/Lobato07/Inventariar/releases/download/`.
+  - Instala com `/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS` na mesma pasta (mesmo `AppId`), fecha o app, e o instalador reabre o app (`[Run]` sem `skipifsilent`).
+  - Versão: fonte única em `inventariar/versao.py` (`VERSAO = "x.y.z"`, uma linha); o `.iss` lê esse arquivo; aparece no título da janela.
+- Publicação de versões via GitHub Actions (`.github/workflows/release.yml`): ao enviar uma tag `vX.Y.Z`, roda os testes, confere tag = `versao.py`, gera `.exe` + instalador e cria a Release com o `Inventariar-Setup.exe`. Para lançar: mudar `versao.py`, commit, `git tag vX.Y.Z`, `git push origin main vX.Y.Z`.
 - Formatação de números (qtd/desconto sem zeros sobrando, `1,5`) fica em `orcamento.formatar_numero`, usada pela GUI e pelo PDF.
 
 ## Convenções
 
 - Textos da interface e do PDF em português (pt-BR).
-- Manter simples: sem banco de dados, sem login, sem rede.
+- Manter simples: sem banco de dados, sem login. Rede: a única conexão do app é para verificar/baixar atualizações; sem internet o app funciona normalmente.
 - Lógica de cálculo fica fora da GUI e tem teste.

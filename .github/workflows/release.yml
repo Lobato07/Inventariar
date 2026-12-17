@@ -1,0 +1,47 @@
+# Publica uma Release quando uma tag vX.Y.Z é enviada (git tag v1.1.0 && git push origin v1.1.0).
+# A tag precisa ser igual à versão em inventariar/versao.py.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write  # criar a Release e anexar o instalador
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install fpdf2 pyinstaller pytest
+
+      - name: Testes
+        run: python -m pytest -q
+
+      - name: Conferir tag = versao.py
+        shell: bash
+        run: |
+          versao=$(python -c "import sys; sys.path.insert(0, 'inventariar'); import versao; print(versao.VERSAO)")
+          if [ "v$versao" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME diferente de versao.py (v$versao)"; exit 1
+          fi
+
+      - name: Gerar .exe
+        run: pyinstaller --noconsole --clean --noconfirm --name Inventariar inventariar/main.py
+
+      - name: Gerar instalador
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\inventariar.iss
+
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME installer\Output\Inventariar-Setup.exe --title "Inventariar $env:GITHUB_REF_NAME" --generate-notes
