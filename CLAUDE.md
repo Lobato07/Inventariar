@@ -84,6 +84,17 @@ pyinstaller --noconsole --name Inventariar inventariar/main.py
 # depois compilar installer/inventariar.iss no Inno Setup
 ```
 
+## Decisões aprovadas
+
+Fluxo de trabalho: cada criação/alteração é proposta e aprovada pelo usuário antes de ser feita; o que for aprovado é registrado aqui.
+
+Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` · 3) GUI `main.py` · 4) PyInstaller · 5) instalador Inno Setup.
+
+- Quantidade aceita casas decimais (ex.: 1,5 hora), como `Decimal`, > 0.
+- Arredondamento: subtotal de cada item é arredondado (2 casas, ROUND_HALF_UP); subtotal geral = soma desses subtotais arredondados; desconto geral arredondado; total = subtotal − desconto. Assim a conta fecha no PDF.
+- Preço negativo no `itens.txt` = linha inválida (ignorada com aviso).
+- `itens.txt` é lido em UTF-8 (com ou sem BOM); se falhar, em ANSI (cp1252).
+
 ## Convenções
 
 - Textos da interface e do PDF em português (pt-BR).
