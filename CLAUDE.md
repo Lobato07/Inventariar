@@ -45,7 +45,7 @@ S001;Mão de obra (hora);80,00
   orcamentos/        # PDFs gerados
 ```
 
-O instalador **não** sobrescreve `itens.txt` e `config.txt` em reinstalação/atualização (`onlyifdoesntexist`).
+O instalador **não** contém `itens.txt` nem `config.txt` (o app cria na 1ª execução), então reinstalar, atualizar ou desinstalar nunca apaga os dados do usuário.
 
 ## Regras de cálculo
 
@@ -81,14 +81,14 @@ pip install fpdf2 pyinstaller pytest
 python -m pytest
 python inventariar/main.py
 pyinstaller --noconsole --clean --noconfirm --name Inventariar inventariar/main.py   # gera dist/Inventariar/
-# depois compilar installer/inventariar.iss no Inno Setup
+"%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\inventariar.iss   # gera installer\Output\Inventariar-Setup.exe
 ```
 
 ## Decisões aprovadas
 
 Fluxo de trabalho: cada criação/alteração é proposta e aprovada pelo usuário antes de ser feita; o que for aprovado é registrado aqui.
 
-Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` ✅ · 4) PyInstaller ✅ · 5) instalador Inno Setup.
+Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` ✅ · 4) PyInstaller ✅ · 5) instalador Inno Setup ✅.
 
 - Quantidade aceita casas decimais (ex.: 1,5 hora), como `Decimal`, > 0.
 - Arredondamento: subtotal de cada item é arredondado (2 casas, ROUND_HALF_UP); subtotal geral = soma desses subtotais arredondados; desconto geral arredondado; total = subtotal − desconto. Assim a conta fecha no PDF.
@@ -103,6 +103,9 @@ Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` �
 - Editar item do orçamento: selecionar a linha carrega Qtd/Desc. % nos campos; "Salvar alteração" aplica na linha selecionada.
 - Erros e avisos em caixas de mensagem (`messagebox`); orçamento não é limpo após gerar o PDF.
 - Empacotamento: PyInstaller onedir, sem ícone personalizado (por enquanto); saída em `dist/Inventariar/` (~46 MB, por causa do Pillow/fonttools usados pelo fpdf2).
+- Instalador: sem administrador (`PrivilegesRequired=lowest`), pasta sugerida `Documentos\Inventariar` (usuário pode trocar), em pt-BR, atalho na área de trabalho (marcado por padrão) e no menu Iniciar, opção de abrir ao final. Versão 1.0.0.
+- Instalador exclui `itens.txt`, `config.txt` e `orcamentos/` vindos de `dist\` (`Excludes`), caso o `.exe` tenha sido testado lá.
+- Se o app não conseguir gravar o `config.txt` ao abrir, mostra mensagem explicando (em vez de fechar sem aviso).
 - Formatação de números (qtd/desconto sem zeros sobrando, `1,5`) fica em `orcamento.formatar_numero`, usada pela GUI e pelo PDF.
 
 ## Convenções

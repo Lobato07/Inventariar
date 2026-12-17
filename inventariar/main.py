@@ -40,7 +40,12 @@ class App:
 
         topo = ttk.Frame(root, padding=8)
         topo.pack(fill="x")
-        self.usuario = tk.StringVar(value=ler_usuario())
+        self.usuario = tk.StringVar()
+        try:
+            self.usuario.set(ler_usuario())
+        except OSError as e:
+            self.erro(f"Não foi possível abrir {CONFIG}:\n{e}\n\n"
+                      "Instale o Inventariar numa pasta onde você possa salvar arquivos (ex.: Documentos).")
         self.cliente = tk.StringVar()
         ttk.Label(topo, text="Seu nome / empresa:").pack(side="left")
         ttk.Entry(topo, textvariable=self.usuario, width=30).pack(side="left", padx=(4, 16))
