@@ -96,3 +96,8 @@ def formatar_brl(valor):
     """Decimal('1234.5') -> 'R$ 1.234,50'."""
     s = f"{arredondar(valor):,.2f}"
     return "R$ " + s.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def formatar_numero(valor):
+    """Decimal('1.50') -> '1,5'; Decimal('10') -> '10'."""
+    return format(valor.normalize(), "f").replace(".", ",")

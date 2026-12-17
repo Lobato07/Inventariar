@@ -88,7 +88,7 @@ pyinstaller --noconsole --name Inventariar inventariar/main.py
 
 Fluxo de trabalho: cada criação/alteração é proposta e aprovada pelo usuário antes de ser feita; o que for aprovado é registrado aqui.
 
-Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` · 4) PyInstaller · 5) instalador Inno Setup.
+Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` ✅ · 4) PyInstaller · 5) instalador Inno Setup.
 
 - Quantidade aceita casas decimais (ex.: 1,5 hora), como `Decimal`, > 0.
 - Arredondamento: subtotal de cada item é arredondado (2 casas, ROUND_HALF_UP); subtotal geral = soma desses subtotais arredondados; desconto geral arredondado; total = subtotal − desconto. Assim a conta fecha no PDF.
@@ -97,6 +97,12 @@ Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` ·
 - PDF usa a fonte Arial do Windows (`%WINDIR%\Fonts\arial.ttf`/`arialbd.ttf`), para aceitar qualquer caractere colado (travessão, aspas curvas).
 - Nome do PDF: caracteres proibidos no Windows (`\ / : * ? " < > |`) são removidos do nome do cliente (se sobrar vazio, usa `cliente`); se o arquivo já existir, salva com `_2`, `_3`… (nunca sobrescreve).
 - `pdf.py` recebe o nome do usuário pronto; leitura do `config.txt` fica na GUI (etapa 3).
+- `config.txt`: nome = primeira linha não vazia que não começa com `#`; se não existir, é criado com `Minha Empresa`. O campo "Seu nome / empresa" da tela é salvo nele ao gerar o PDF.
+- Pasta de dados: ao lado do `.exe` quando empacotado; ao lado do `main.py` em desenvolvimento (esses arquivos estão no `.gitignore`).
+- Tela única: topo (nome/empresa, cliente) · esquerda "Itens cadastrados" (busca que filtra ao digitar, duplo clique adiciona, botões Editar itens → Bloco de Notas e Recarregar) · direita "Orçamento" (tabela + Qtd, Desc. %, Adicionar, Salvar alteração, Remover item) · rodapé (Desconto geral %, subtotal/desconto/total ao vivo, Gerar PDF → abre o PDF).
+- Editar item do orçamento: selecionar a linha carrega Qtd/Desc. % nos campos; "Salvar alteração" aplica na linha selecionada.
+- Erros e avisos em caixas de mensagem (`messagebox`); orçamento não é limpo após gerar o PDF.
+- Formatação de números (qtd/desconto sem zeros sobrando, `1,5`) fica em `orcamento.formatar_numero`, usada pela GUI e pelo PDF.
 
 ## Convenções
 

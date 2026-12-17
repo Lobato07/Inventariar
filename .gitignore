@@ -6,3 +6,8 @@ dist/
 *.spec
 installer/Output/
 .pytest_cache/
+
+# dados gerados ao rodar em desenvolvimento
+inventariar/itens.txt
+inventariar/config.txt
+inventariar/orcamentos/

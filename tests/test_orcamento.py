@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "inventariar"))
-from orcamento import (EXEMPLO, buscar, carregar_itens, formatar_brl,  # noqa: E402
+from orcamento import (EXEMPLO, buscar, carregar_itens, formatar_brl, formatar_numero,  # noqa: E402
                        subtotal_linha, totais)
 
 
@@ -71,3 +71,7 @@ def test_formatar_brl():
     assert formatar_brl(D("1234.5")) == "R$ 1.234,50"
     assert formatar_brl(D("1234567.891")) == "R$ 1.234.567,89"
     assert formatar_brl(D("0")) == "R$ 0,00"
+
+
+def test_formatar_numero():
+    assert [formatar_numero(D(x)) for x in ("1.50", "10", "100", "0.25")] == ["1,5", "10", "100", "0,25"]

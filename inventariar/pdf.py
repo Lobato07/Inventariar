@@ -6,14 +6,9 @@ from pathlib import Path
 
 from fpdf import FPDF
 
-from orcamento import formatar_brl, subtotal_linha, totais
+from orcamento import formatar_brl, formatar_numero, subtotal_linha, totais
 
 FONTES = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
-
-
-def _numero(valor):
-    """Decimal('1.50') -> '1,5'; Decimal('10') -> '10'."""
-    return format(valor.normalize(), "f").replace(".", ",")
 
 
 def nome_arquivo(pasta, cliente, agora):
@@ -48,12 +43,12 @@ def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None):
                    text_align=("LEFT", "LEFT", "RIGHT", "RIGHT", "RIGHT", "RIGHT")) as tabela:
         tabela.row(("Código", "Item", "Qtd", "Preço unit.", "Desc. %", "Subtotal"))
         for item, qtd, desc in linhas:
-            tabela.row((item.codigo, item.nome, _numero(qtd), formatar_brl(item.preco),
-                        f"{_numero(desc)}%", formatar_brl(subtotal_linha(item.preco, qtd, desc))))
+            tabela.row((item.codigo, item.nome, formatar_numero(qtd), formatar_brl(item.preco),
+                        f"{formatar_numero(desc)}%", formatar_brl(subtotal_linha(item.preco, qtd, desc))))
 
     pdf.ln(5)
     resumo = [("Subtotal", formatar_brl(subtotal)),
-              (f"Desconto geral ({_numero(desconto_geral)}%)", "- " + formatar_brl(desconto)),
+              (f"Desconto geral ({formatar_numero(desconto_geral)}%)", "- " + formatar_brl(desconto)),
               ("Total", formatar_brl(total))]
     for rotulo, valor in resumo:
         pdf.set_font("Arial", "B" if rotulo == "Total" else "", 12 if rotulo == "Total" else 11)
