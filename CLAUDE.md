@@ -1,0 +1,91 @@
+# Inventariar
+
+App desktop (Windows) para criar orçamentos de forma simples. Público: qualquer usuário, sem conhecimento técnico.
+
+## Objetivo
+
+- Interface gráfica leve e intuitiva.
+- Itens do usuário ficam num `.txt` na pasta de dados do app; o app lê desse arquivo.
+- Montar orçamento escolhendo itens desse `.txt`.
+- Desconto por item e/ou desconto geral no orçamento.
+- Ao finalizar, gerar PDF com: nome do usuário, nome do cliente, data de criação, itens, descontos e total.
+
+## Stack
+
+- **Python 3.12** + **Tkinter** (stdlib, sem dependência de GUI externa).
+- **fpdf2** para gerar o PDF (única dependência de runtime).
+- **PyInstaller** para empacotar em `.exe` (onedir).
+- **Inno Setup** para o instalador: usuário escolhe a pasta de instalação, cria atalho na área de trabalho.
+
+Motivo: leve, sem runtime extra para o cliente, instalador padrão do Windows.
+
+## Formato do arquivo de itens (`itens.txt`)
+
+Uma linha por item, separado por `;`, preço com vírgula ou ponto:
+
+```
+# codigo;nome;preco
+P001;Parafuso 5mm;0,50
+S001;Mão de obra (hora);80,00
+```
+
+- Código é obrigatório e único; busca na montagem do orçamento por código ou nome (sem diferenciar maiúsculas).
+- Código duplicado: vale a primeira ocorrência, usuário é avisado.
+- Linhas vazias e linhas iniciadas com `#` são ignoradas.
+- Linha inválida não derruba o app: é ignorada e o usuário é avisado de qual linha.
+- Se o arquivo não existir, o app cria um com exemplo.
+
+## Pastas (após instalação)
+
+```
+<pasta escolhida>/Inventariar/
+  Inventariar.exe
+  itens.txt          # itens do usuário (editável)
+  config.txt         # nome do usuário/empresa que vai no PDF
+  orcamentos/        # PDFs gerados
+```
+
+O instalador **não** sobrescreve `itens.txt` e `config.txt` em reinstalação/atualização (`onlyifdoesntexist`).
+
+## Regras de cálculo
+
+- Valores monetários com `decimal.Decimal`, nunca `float`. Arredondar para 2 casas (ROUND_HALF_UP) só na exibição/total.
+- Desconto por item: percentual (%) sobre o subtotal do item (preço × quantidade).
+- Desconto geral: percentual (%) sobre a soma dos itens já com desconto.
+- Desconto entre 0 e 100; quantidade > 0.
+- Exibição em BRL: `R$ 1.234,56`.
+
+## PDF
+
+- Nome do arquivo: `orcamento_<cliente>_<AAAA-MM-DD_HHMM>.pdf` em `orcamentos/`.
+- Cabeçalho: nome do usuário, nome do cliente, data (dd/mm/aaaa).
+- Tabela: código, item, qtd, preço unit., desconto %, subtotal. Rodapé: subtotal, desconto geral, total.
+
+## Estrutura do código (planejada)
+
+```
+inventariar/
+  main.py        # GUI Tkinter
+  orcamento.py   # leitura do itens.txt + cálculos (sem GUI, testável)
+  pdf.py         # geração do PDF
+tests/
+  test_orcamento.py
+installer/
+  inventariar.iss  # script Inno Setup
+```
+
+## Comandos
+
+```
+pip install fpdf2 pyinstaller pytest
+python -m pytest
+python inventariar/main.py
+pyinstaller --noconsole --name Inventariar inventariar/main.py
+# depois compilar installer/inventariar.iss no Inno Setup
+```
+
+## Convenções
+
+- Textos da interface e do PDF em português (pt-BR).
+- Manter simples: sem banco de dados, sem login, sem rede.
+- Lógica de cálculo fica fora da GUI e tem teste.
