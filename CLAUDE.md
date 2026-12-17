@@ -88,12 +88,15 @@ pyinstaller --noconsole --name Inventariar inventariar/main.py
 
 Fluxo de trabalho: cada criação/alteração é proposta e aprovada pelo usuário antes de ser feita; o que for aprovado é registrado aqui.
 
-Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` · 3) GUI `main.py` · 4) PyInstaller · 5) instalador Inno Setup.
+Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` · 4) PyInstaller · 5) instalador Inno Setup.
 
 - Quantidade aceita casas decimais (ex.: 1,5 hora), como `Decimal`, > 0.
 - Arredondamento: subtotal de cada item é arredondado (2 casas, ROUND_HALF_UP); subtotal geral = soma desses subtotais arredondados; desconto geral arredondado; total = subtotal − desconto. Assim a conta fecha no PDF.
 - Preço negativo no `itens.txt` = linha inválida (ignorada com aviso).
 - `itens.txt` é lido em UTF-8 (com ou sem BOM); se falhar, em ANSI (cp1252).
+- PDF usa a fonte Arial do Windows (`%WINDIR%\Fonts\arial.ttf`/`arialbd.ttf`), para aceitar qualquer caractere colado (travessão, aspas curvas).
+- Nome do PDF: caracteres proibidos no Windows (`\ / : * ? " < > |`) são removidos do nome do cliente (se sobrar vazio, usa `cliente`); se o arquivo já existir, salva com `_2`, `_3`… (nunca sobrescreve).
+- `pdf.py` recebe o nome do usuário pronto; leitura do `config.txt` fica na GUI (etapa 3).
 
 ## Convenções
 
