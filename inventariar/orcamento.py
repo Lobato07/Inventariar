@@ -1,4 +1,6 @@
 """Leitura do itens.txt e cálculos do orçamento (sem GUI)."""
+import os
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -14,6 +16,14 @@ class Item:
     preco: Decimal
 
 
+class ErroCampo(ValueError):
+    """Valor inválido num campo do cadastro: 'codigo', 'nome' ou 'preco'."""
+
+    def __init__(self, campo, mensagem):
+        super().__init__(mensagem)
+        self.campo = campo
+
+
 def ler_decimal(texto):
     """Converte '1,5' ou '1.5' em Decimal. ValueError se inválido."""
     try:
@@ -25,8 +35,15 @@ def ler_decimal(texto):
     return valor
 
 
-def carregar_itens(caminho):
-    """Lê o itens.txt. Retorna (itens por código, avisos). Cria o arquivo de exemplo se não existir."""
+def gravar_arquivo(caminho, texto):
+    """Grava num temporário e troca no final: uma queda no meio não corrompe o arquivo que existia."""
+    temporario = Path(f"{caminho}.tmp")
+    temporario.write_text(texto, encoding="utf-8")
+    os.replace(temporario, caminho)
+
+
+def _ler_linhas(caminho):
+    """Linhas do itens.txt. Cria o arquivo de exemplo se não existir."""
     caminho = Path(caminho)
     if not caminho.exists():
         caminho.write_text(EXEMPLO, encoding="utf-8")
@@ -34,28 +51,98 @@ def carregar_itens(caminho):
         texto = caminho.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError:  # arquivo salvo em ANSI por editor antigo
         texto = caminho.read_text(encoding="cp1252")
+    return texto.splitlines()
 
+
+def _ler_item(linha):
+    """Item da linha; None se vazia ou comentário; ValueError se inválida."""
+    linha = linha.strip()
+    if not linha or linha.startswith("#"):
+        return None
+    partes = [p.strip() for p in linha.split(";")]
+    if len(partes) != 3 or not partes[0] or not partes[1]:
+        raise ValueError("use o formato codigo;nome;preco")
+    preco = ler_decimal(partes[2])
+    if preco < 0:
+        raise ValueError("preço negativo")
+    return Item(partes[0], partes[1], preco)
+
+
+def carregar_itens(caminho):
+    """Lê o itens.txt. Retorna (itens por código, avisos). Cria o arquivo de exemplo se não existir."""
     itens, avisos = {}, []
-    for n, linha in enumerate(texto.splitlines(), start=1):
-        linha = linha.strip()
-        if not linha or linha.startswith("#"):
-            continue
-        partes = [p.strip() for p in linha.split(";")]
+    for n, linha in enumerate(_ler_linhas(caminho), start=1):
         try:
-            if len(partes) != 3 or not partes[0] or not partes[1]:
-                raise ValueError("use o formato codigo;nome;preco")
-            preco = ler_decimal(partes[2])
-            if preco < 0:
-                raise ValueError("preço negativo")
+            item = _ler_item(linha)
         except ValueError as e:
-            avisos.append(f"Linha {n} ignorada ({e}): {linha}")
+            avisos.append(f"Linha {n} ignorada ({e}): {linha.strip()}")
             continue
-        codigo = partes[0]
-        if codigo in itens:
-            avisos.append(f"Linha {n} ignorada (código {codigo} repetido): {linha}")
+        if item is None:
             continue
-        itens[codigo] = Item(codigo, partes[1], preco)
+        if item.codigo in itens:
+            avisos.append(f"Linha {n} ignorada (código {item.codigo} repetido): {linha.strip()}")
+            continue
+        itens[item.codigo] = item
     return itens, avisos
+
+
+def validar_item(codigo, nome, preco):
+    """Item a partir dos textos digitados no cadastro. ErroCampo se algum for inválido."""
+    codigo, nome, preco = (" ".join(t.split()) for t in (codigo, nome, preco))
+    for campo, rotulo, texto in (("codigo", "o código", codigo), ("nome", "o nome", nome)):
+        if not texto:
+            raise ErroCampo(campo, f"Preencha {rotulo}.")
+        if ";" in texto:
+            raise ErroCampo(campo, "Não use ponto e vírgula (;).")
+    if codigo.startswith("#"):
+        raise ErroCampo("codigo", "O código não pode começar com #.")
+    if not preco:
+        raise ErroCampo("preco", "Preencha o preço.")
+    try:
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+", preco):  # "1.500" seria lido como 1,50
+            raise ValueError
+        valor = ler_decimal(preco)
+        arredondar(valor)
+    except ValueError:
+        raise ErroCampo("preco", "Preço inválido. Use só vírgula nos centavos (ex.: 1500,00).") from None
+    if valor < 0:
+        raise ErroCampo("preco", "O preço não pode ser negativo.")
+    return Item(codigo, nome, valor)
+
+
+def _codigos(linhas):
+    """Código de cada linha (None se não for um item válido)."""
+    codigos = []
+    for linha in linhas:
+        try:
+            item = _ler_item(linha)
+        except ValueError:
+            item = None
+        codigos.append(item and item.codigo)
+    return codigos
+
+
+def gravar_item(caminho, item, codigo_antigo=None):
+    """Inclui o item ou, com codigo_antigo, altera a linha dele. O resto do arquivo fica igual."""
+    linhas = _ler_linhas(caminho)
+    codigos = _codigos(linhas)
+    if item.codigo != codigo_antigo and item.codigo in codigos:
+        raise ErroCampo("codigo", f"O código {item.codigo} já está em uso.")
+    nova = f"{item.codigo};{item.nome};{format(item.preco, 'f').replace('.', ',')}"
+    if codigo_antigo is None:
+        linhas.append(nova)
+    elif codigo_antigo in codigos:
+        linhas[codigos.index(codigo_antigo)] = nova
+    else:
+        raise ValueError(f"O item {codigo_antigo} não está mais no itens.txt.")
+    gravar_arquivo(caminho, "\n".join(linhas) + "\n")
+
+
+def excluir_item(caminho, codigo):
+    """Remove todas as linhas do código, senão uma repetida passaria a valer."""
+    linhas = _ler_linhas(caminho)
+    restantes = [l for l, c in zip(linhas, _codigos(linhas)) if c != codigo]
+    gravar_arquivo(caminho, "".join(l + "\n" for l in restantes))
 
 
 def buscar(itens, termo):
@@ -65,7 +152,10 @@ def buscar(itens, termo):
 
 
 def arredondar(valor):
-    return valor.quantize(CENTAVO, rounding=ROUND_HALF_UP)
+    try:
+        return valor.quantize(CENTAVO, rounding=ROUND_HALF_UP)
+    except InvalidOperation:  # mais dígitos do que o Decimal guarda
+        raise ValueError("valor grande demais") from None
 
 
 def _validar_desconto(desconto):

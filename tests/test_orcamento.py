@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "inventariar"))
+import orcamento  # noqa: E402
 from orcamento import (EXEMPLO, buscar, carregar_itens, formatar_brl, formatar_numero,  # noqa: E402
                        subtotal_linha, totais)
 
@@ -75,3 +76,65 @@ def test_formatar_brl():
 
 def test_formatar_numero():
     assert [formatar_numero(D(x)) for x in ("1.50", "10", "100", "0.25")] == ["1,5", "10", "100", "0,25"]
+
+
+# cadastro de itens
+
+ARQ = "# meus itens\n\nP001;Parafuso;0,50\nlinha ruim\nP001;Repetido;9\nS001;Serviço;80,00\n"
+
+
+@pytest.fixture
+def arq(tmp_path):
+    c = tmp_path / "itens.txt"
+    c.write_text(ARQ, encoding="utf-8")
+    return c
+
+
+def test_incluir_item_preserva_o_resto(arq):
+    orcamento.gravar_item(arq, orcamento.validar_item(" N1 ", "Novo  item", "1500,00"))
+    assert arq.read_text(encoding="utf-8") == ARQ + "N1;Novo item;1500,00\n"
+    assert not list(arq.parent.glob("*.tmp"))
+
+
+def test_editar_muda_so_a_primeira_ocorrencia(arq):
+    orcamento.gravar_item(arq, orcamento.validar_item("P002", "Porca", "2"), "P001")
+    assert arq.read_text(encoding="utf-8") == ARQ.replace("P001;Parafuso;0,50", "P002;Porca;2")
+
+
+def test_excluir_remove_repetidos(arq):
+    orcamento.excluir_item(arq, "P001")
+    assert arq.read_text(encoding="utf-8") == "# meus itens\n\nlinha ruim\nS001;Serviço;80,00\n"
+
+
+def test_codigo_em_uso_e_item_sumido(arq):
+    item = orcamento.validar_item("S001", "X", "1")
+    for antigo in (None, "P001"):
+        with pytest.raises(orcamento.ErroCampo) as e:
+            orcamento.gravar_item(arq, item, antigo)
+        assert e.value.campo == "codigo"
+    with pytest.raises(ValueError):
+        orcamento.gravar_item(arq, orcamento.validar_item("Z", "X", "1"), "SUMIU")
+    assert arq.read_text(encoding="utf-8") == ARQ
+
+
+@pytest.mark.parametrize("dados,campo", [
+    (("", "a", "1"), "codigo"), (("#1", "a", "1"), "codigo"), (("a;b", "a", "1"), "codigo"),
+    (("a", " ", "1"), "nome"), (("a", "x;y", "1"), "nome"),
+    (("a", "a", ""), "preco"), (("a", "a", "-1"), "preco"), (("a", "a", "1.500"), "preco"),
+    (("a", "a", "1.500,00"), "preco"), (("a", "a", "1e40"), "preco")])
+def test_validar_item(dados, campo):
+    with pytest.raises(orcamento.ErroCampo) as e:
+        orcamento.validar_item(*dados)
+    assert e.value.campo == campo
+
+
+def test_gravar_em_arquivo_ansi(tmp_path):
+    c = tmp_path / "itens.txt"
+    c.write_bytes("A1;Serviço;1\n".encode("cp1252"))
+    orcamento.gravar_item(c, orcamento.validar_item("B1", "Peça", "2"))
+    assert [i.nome for i in orcamento.carregar_itens(c)[0].values()] == ["Serviço", "Peça"]
+
+
+def test_valor_grande_demais_e_valueerror():
+    with pytest.raises(ValueError):
+        orcamento.subtotal_linha(D("0.5"), D("1e40"))

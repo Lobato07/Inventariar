@@ -43,6 +43,7 @@ S001;Mão de obra (hora);80,00
   itens.txt          # itens do usuário (editável)
   config.txt         # nome do usuário/empresa que vai no PDF
   orcamentos/        # PDFs gerados
+    salvos/          # orçamentos salvos (JSON)
 ```
 
 O instalador **não** contém `itens.txt` nem `config.txt` (o app cria na 1ª execução), então reinstalar, atualizar ou desinstalar nunca apaga os dados do usuário.
@@ -61,17 +62,20 @@ O instalador **não** contém `itens.txt` nem `config.txt` (o app cria na 1ª ex
 - Cabeçalho: nome do usuário, nome do cliente, data (dd/mm/aaaa).
 - Tabela: código, item, qtd, preço unit., desconto %, subtotal. Rodapé: subtotal, desconto geral, total.
 
-## Estrutura do código (planejada)
+## Estrutura do código
 
 ```
 inventariar/
   main.py        # GUI Tkinter
-  orcamento.py   # leitura do itens.txt + cálculos (sem GUI, testável)
+  orcamento.py   # leitura e edição do itens.txt + cálculos (sem GUI, testável)
+  salvos.py      # orçamentos salvos em JSON (sem GUI)
   pdf.py         # geração do PDF
   atualizacao.py # verifica/baixa atualização (GitHub Releases)
   versao.py      # VERSAO, fonte única da versão
 tests/
+  test_main.py
   test_orcamento.py
+  test_salvos.py
   test_pdf.py
   test_atualizacao.py
 installer/
@@ -116,6 +120,25 @@ Etapas: 1) `orcamento.py` + testes ✅ · 2) `pdf.py` ✅ · 3) GUI `main.py` �
   - Versão: fonte única em `inventariar/versao.py` (`VERSAO = "x.y.z"`, uma linha); o `.iss` lê esse arquivo; aparece no título da janela.
 - Publicação de versões via GitHub Actions (`.github/workflows/release.yml`): ao enviar uma tag `vX.Y.Z`, roda os testes, confere tag = `versao.py`, gera `.exe` + instalador e cria a Release com o `Inventariar-Setup.exe`. Para lançar: mudar `versao.py`, commit, `git tag vX.Y.Z`, `git push origin main vX.Y.Z`.
 - Formatação de números (qtd/desconto sem zeros sobrando, `1,5`) fica em `orcamento.formatar_numero`, usada pela GUI e pelo PDF.
+
+## Versão 1.1.0 (22/12/2026)
+
+Desenho e plano: `docs/superpowers/specs/2026-12-22-salvos-itens-visual-design.md` e `docs/superpowers/plans/2026-12-22-salvos-itens-visual.md`. Onde divergir das decisões acima, vale o que está aqui.
+
+- **Três abas**: Orçamento (catálogo à esquerda, orçamento à direita), Orçamentos salvos, Itens.
+- **Orçamentos salvos**: um JSON por orçamento em `orcamentos/salvos/` (`salvos.py`). Guarda nome e preço do dia; mudar o cadastro não altera orçamento salvo. Gerar PDF também salva. Arquivo ilegível fica fora da lista, com aviso, e nunca é apagado.
+- **Duplicar** abre uma cópia não salva com o cliente em branco.
+- **"Salvar antes?"** (Sim/Não/Cancelar) ao fechar, criar novo, abrir, duplicar e atualizar o app.
+- **Cadastro de itens no app**: altera só a linha do item no `itens.txt`, preservando comentários e linhas inválidas. "Abrir itens.txt" e "Recarregar" continuam na aba Itens.
+- Preço no cadastro: `1.500` é recusado com explicação (seria lido como 1,50).
+- **Qtd e Desc. % valem enquanto se digita** (não há botão "Salvar alteração"). Valor inválido bloqueia salvar e gerar PDF.
+- Adicionar entra com qtd 1 e o cursor em Qtd; Enter volta para a busca; Enter na busca adiciona o primeiro resultado.
+- Erros de preenchimento aparecem junto ao campo; `messagebox` só para confirmações, avisos do `itens.txt` e falhas de arquivo.
+- **Visual**: `ttk` com tema `clam`, paleta verde-petróleo (`#0d6664`) por enquanto; cores no topo do `main.py`, estilos em `aplicar_estilo`. Medidas em pixels passam por `px()`, que respeita a escala do Windows.
+- Gravações usam arquivo temporário + troca (`orcamento.gravar_arquivo`).
+- `tests/test_main.py` usa um único `Tk()` para todos os testes: criar vários falha às vezes no Windows.
+- Descartado: PDF com logo/CNPJ/validade/observações (pessoal demais, varia conforme o cliente).
+- Ideias para depois: clientes salvos e envio por WhatsApp.
 
 ## Convenções
 

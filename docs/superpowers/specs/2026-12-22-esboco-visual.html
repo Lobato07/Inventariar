@@ -1,0 +1,46 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Inventariar: esboço do visual</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:28px;background:#d9dedd;font:14px "Segoe UI",sans-serif;color:#1d2b2a}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:32px 0 2px}p{margin:0 0 12px;max-width:80ch}
+.win{width:1080px;height:640px;background:#f5f7f6;border:1px solid #8b9997;display:flex;flex-direction:column}
+.bar{background:#fff;padding:7px 12px;font-size:12px;border-bottom:1px solid #d3dad9}
+button{font:inherit;border:1px solid #b9c4c2;background:#fff;color:inherit;padding:7px 13px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid #0d6664;outline-offset:1px}
+button.p{background:#0d6664;border-color:#0d6664;color:#fff;font-weight:600}
+input{font:inherit;padding:7px 9px;border:1px solid #b9c4c2;background:#fff;width:100%}
+label{font-size:12px;color:#4b5c5a;display:block}label input{margin-top:3px;color:#1d2b2a;font-size:14px}
+.body{flex:1;display:flex;min-height:0}.scr{flex:1;padding:18px;display:none;flex-direction:column;gap:12px;min-width:0}.scr.on{display:flex}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #d3dad9;padding:0 12px}
+.tabs button{border:0;border-bottom:3px solid transparent;padding:11px 16px}.tabs .on{border-color:#0d6664;color:#0d6664;font-weight:600}
+.side{width:190px;background:#123f3e;padding:14px 0;display:flex;flex-direction:column}.side b{color:#fff;font-size:17px;padding:4px 18px 16px}
+.side button{border:0;background:none;color:#d5e4e2;text-align:left;padding:11px 18px}.side .on{background:#0d6664;color:#fff;font-weight:600}
+.row{display:flex;gap:10px;align-items:flex-end}.row>label{flex:1}.sp{flex:1}
+.box{background:#fff;border:1px solid #d3dad9;flex:1;min-height:0;overflow:auto}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12px;color:#4b5c5a;font-weight:600;background:#edf1f0}th,td{padding:9px 11px;border-bottom:1px solid #e6ebea;white-space:nowrap}
+.n{text-align:right;font-variant-numeric:tabular-nums}.sel td{background:#dcecea}
+.cat{width:310px;display:flex;flex-direction:column;gap:8px}.cat .it{display:flex;justify-content:space-between;padding:9px 11px;border-bottom:1px solid #e6ebea}.it small{display:block;color:#4b5c5a}
+.tot{background:#fff;border:1px solid #d3dad9;padding:12px 16px;display:flex;align-items:center;gap:22px}.tot small{display:block;color:#4b5c5a;font-size:12px}.tot .big{font-size:26px;font-weight:700;color:#0d6664}
+.sug{background:#fff;border:1px solid #0d6664;padding:8px 11px;display:flex;justify-content:space-between}
+</style>
+<h1>Inventariar: duas opções de layout</h1><p>Clique nas abas e no menu para trocar de tela. Os outros botões são só ilustração, e os dados são fictícios.</p>
+<h2>Opção A: catálogo sempre à vista</h2><p>Parecida com a tela de hoje. Os itens ficam à esquerda e o orçamento, à direita.</p><div class="win" id="A"></div>
+<h2>Opção B: menu lateral e busca</h2><p>O orçamento ocupa a tela toda. Para incluir um item, digite parte do nome e tecle Enter.</p><div class="win" id="B"></div>
+<script>
+const linhas=`<div class="box"><table><tr><th>Item<th class=n>Qtd<th class=n>Preço unit.<th class=n>Desc.<th class=n>Subtotal</tr>
+<tr><td>Parafuso 5mm<td class=n>40<td class=n>R$ 0,50<td class=n>0%<td class=n>R$ 20,00</tr>
+<tr class=sel><td>Mão de obra (hora)<td class=n>3<td class=n>R$ 80,00<td class=n>10%<td class=n>R$ 216,00</tr>
+<tr><td>Cabo flexível 2,5mm (metro)<td class=n>25<td class=n>R$ 3,90<td class=n>0%<td class=n>R$ 97,50</tr></table></div>`;
+const editar=`<div class=row><span class=sp>Selecionado: <b>Mão de obra (hora)</b></span><label style="flex:0 0 70px">Qtd<input value=3></label><label style="flex:0 0 80px">Desc. %<input value=10></label><button>Aplicar</button><button>Remover</button></div>`;
+const total=`<div class=tot><label style="width:90px">Desc. geral %<input value=5></label><span><small>Subtotal</small>R$ 333,50</span><span><small>Desconto</small>- R$ 16,68</span><span class=sp></span><span><small>Total</small><span class=big>R$ 316,82</span></span><button>Salvar</button><button class=p>Gerar PDF</button></div>`;
+const nomes=`<div class=row><label>Seu nome / empresa<input value="Minha Empresa"></label><label>Cliente<input value="Cliente Exemplo"></label></div>`;
+const it=(c,n,p)=>`<div class=it><span>${n}<small>${c}</small></span><span>${p}</span></div>`;
+const salvos=`<div class=row><label>Buscar por cliente<input></label><button>Excluir</button><button>Duplicar</button><button class=p>Abrir</button></div><div class=box><table><tr><th>Cliente<th>Alterado em<th class=n>Itens<th class=n>Total</tr><tr class=sel><td>Cliente Exemplo<td>22/12/2026 14:10<td class=n>3<td class=n>R$ 316,82</tr><tr><td>Padaria Modelo<td>18/12/2026 09:32<td class=n>7<td class=n>R$ 1.240,00</tr></table></div>`;
+const itens=`<div class=row><label>Buscar por código ou nome<input></label><button>Excluir</button><button>Editar</button><button class=p>Novo item</button></div><div class=box><table><tr><th>Código<th>Nome<th class=n>Preço</tr><tr class=sel><td>P001<td>Parafuso 5mm<td class=n>R$ 0,50</tr><tr><td>S001<td>Mão de obra (hora)<td class=n>R$ 80,00</tr><tr><td>C025<td>Cabo flexível 2,5mm (metro)<td class=n>R$ 3,90</tr></table></div>`;
+const oA=`${nomes}<div class=row style="flex:1;align-items:stretch;min-height:0"><div class=cat><label>Buscar item<input></label><div class=box>${it('P001','Parafuso 5mm','R$ 0,50')+it('S001','Mão de obra (hora)','R$ 80,00')+it('C025','Cabo flexível 2,5mm (metro)','R$ 3,90')}</div><button>Adicionar ao orçamento</button></div><div class=sp style="display:flex;flex-direction:column;gap:10px;min-width:0">${linhas+editar}</div></div>${total}`;
+const oB=`${nomes}<div><div class=row><label>Adicionar item (código ou nome)<input value="cabo"></label><label style="flex:0 0 70px">Qtd<input value=1></label><button>Adicionar</button></div><div class=sug><span>C025 · Cabo flexível 2,5mm (metro)</span><span>R$ 3,90</span></div></div>${linhas+editar+total}`;
+const T=['Orçamento','Orçamentos salvos','Itens'];
+function monta(id,o,lado){const w=document.getElementById(id),nav=T.map(t=>`<button>${t}</button>`).join(''),s=[o,salvos,itens].map(h=>`<div class=scr>${h}</div>`).join('');
+w.innerHTML='<div class=bar>Inventariar</div>'+(lado?`<div class=body><nav class=side><b>Inventariar</b>${nav}</nav>${s}</div>`:`<nav class=tabs>${nav}</nav><div class=body>${s}</div>`);
+const b=[...w.querySelectorAll('nav button')],c=[...w.querySelectorAll('.scr')],v=i=>{b.forEach((x,j)=>x.classList.toggle('on',i==j));c.forEach((x,j)=>x.classList.toggle('on',i==j))};b.forEach((x,i)=>x.onclick=()=>v(i));v(0)}
+monta('A',oA,0);monta('B',oB,1);
+</script></html>
