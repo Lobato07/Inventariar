@@ -140,6 +140,17 @@ Desenho e plano: `docs/superpowers/specs/2026-12-22-salvos-itens-visual-design.m
 - Descartado: PDF com logo/CNPJ/validade/observações (pessoal demais, varia conforme o cliente).
 - Ideias para depois: clientes salvos e envio por WhatsApp.
 
+## Versão 1.2.0 (22/12/2026)
+
+Desenho e plano: `docs/superpowers/specs/2026-12-22-orcamento-flexivel-design.md` e `docs/superpowers/plans/2026-12-22-orcamento-flexivel.md`. Onde divergir das decisões acima, vale o que está aqui.
+
+- **Preço por orçamento**: campo Preço junto de Qtd e Desc. %, vale só naquele orçamento e nunca altera o `itens.txt`. Mesmas regras do cadastro (`orcamento.ler_preco`).
+- **Item avulso**: nome e preço, sem cadastro; é um `Item` com código vazio (coluna Código em branco no PDF). O formato do JSON salvo não mudou.
+- **Item repetido**: adicionar de novo seleciona a linha que existe, com aviso; não soma a quantidade. Avulsos podem repetir.
+- **Duplicar**: se algum preço for diferente do cadastro, mostra a lista e pergunta se usa os preços do cadastro (vale para todos os listados). Abrir nunca muda preços.
+- **Abrir pasta dos PDFs** na aba Orçamentos salvos.
+- **PDF**: coluna "Desc. %" só se algum item tiver desconto; "Subtotal" e "Desconto geral" só se houver desconto geral.
+
 ## Convenções
 
 - Textos da interface e do PDF em português (pt-BR).

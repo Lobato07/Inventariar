@@ -4,12 +4,14 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from tkinter import messagebox, ttk
 
 from orcamento import (ErroCampo, buscar, carregar_itens, excluir_item, formatar_brl, formatar_numero,
-                       gravar_item, ler_decimal, subtotal_linha, totais, validar_item)
+                       gravar_item, ler_decimal, ler_preco, subtotal_linha, texto_preco, totais, validar_avulso,
+                       validar_item)
 import atualizacao
 import salvos
 from pdf import gerar_pdf
@@ -135,25 +137,28 @@ def marcar(tabela, iid):
 
 
 class JanelaItem(tk.Toplevel):
-    """Cadastro de um item. gravar(Item) grava no arquivo; ErroCampo aparece junto ao campo."""
+    """Pede os dados de um item. campos: (nome, rótulo, texto inicial).
 
-    def __init__(self, app, item, gravar):
+    confirmar(*textos) devolve o Item, e o ErroCampo dela aparece junto ao campo.
+    depois(Item) roda com a janela já fechada.
+    """
+
+    def __init__(self, app, titulo, botao, campos, confirmar, depois):
         super().__init__(app.root, bg=FUNDO, padx=app.px(18), pady=app.px(14))
         self.withdraw()
-        self.app, self.gravar = app, gravar
-        self.title("Editar item" if item else "Novo item")
+        self.confirmar, self.depois = confirmar, depois
+        self.title(titulo)
         self.resizable(False, False)
         self.transient(app.root)
-        textos = (item.codigo, item.nome, format(item.preco, "f").replace(".", ",")) if item else ("", "", "")
         self.campos = {}  # nome do campo: (variável, campo, erro)
-        for (nome, rotulo), texto in zip((("codigo", "Código"), ("nome", "Nome"), ("preco", "Preço (R$)")), textos):
+        for nome, rotulo, texto in campos:
             var = tk.StringVar(self, value=texto)
             quadro, campo, erro = criar_campo(self, rotulo, var, largura=44)
             quadro.pack(fill="x")
             self.campos[nome] = (var, campo, erro)
         botoes = ttk.Frame(self)
         botoes.pack(fill="x", pady=(app.px(6), 0))
-        ttk.Button(botoes, text="Salvar item", style="Principal.TButton", command=self.salvar).pack(side="right")
+        ttk.Button(botoes, text=botao, style="Principal.TButton", command=self.salvar).pack(side="right")
         ttk.Button(botoes, text="Cancelar", command=self.destroy).pack(side="right", padx=app.px(8))
         self.bind("<Return>", self.ao_teclar_enter)
         self.bind("<Escape>", lambda _: self.destroy())
@@ -164,7 +169,7 @@ class JanelaItem(tk.Toplevel):
         self.deiconify()
         self.wait_visibility()
         self.grab_set()
-        focar(self.campos["codigo"][1])
+        focar(self.campos[campos[0][0]][1])
 
     def ao_teclar_enter(self, evento):
         if isinstance(evento.widget, ttk.Button):
@@ -176,8 +181,7 @@ class JanelaItem(tk.Toplevel):
         for _, _, erro in self.campos.values():
             erro.config(text="")
         try:
-            item = validar_item(*(var.get() for var, _, _ in self.campos.values()))
-            self.gravar(item)
+            item = self.confirmar(*(var.get() for var, _, _ in self.campos.values()))
         except ErroCampo as e:
             _, campo, erro = self.campos[e.campo]
             erro.config(text=str(e))
@@ -185,8 +189,7 @@ class JanelaItem(tk.Toplevel):
         except (OSError, ValueError) as e:
             return messagebox.showerror(TITULO, f"Não foi possível salvar o item:\n{e}", parent=self)
         self.destroy()
-        self.app.recarregar(avisar=False)
-        self.app.selecionar_cadastro(item.codigo)
+        self.depois(item)
 
 
 class App:
@@ -195,7 +198,7 @@ class App:
         self.px = aplicar_estilo(root)
         self.itens, self.filtrados, self.cadastro = {}, [], []
         self.linhas = []        # [Item, qtd, desconto %]
-        self.carregada = None   # índice da linha que está nos campos Qtd e Desc.
+        self.carregada = None   # índice da linha que está nos campos Preço, Qtd e Desc.
         self.caminho = None     # arquivo do orçamento aberto (None: ainda não salvo)
         self.salvo = None       # estado() no último salvamento
         self.salvos, self.salvos_visiveis = [], []
@@ -268,8 +271,9 @@ class App:
         quadro, self.campo_busca, self.erro_busca = criar_campo(esq, "Buscar item (código ou nome)", self.busca)
         quadro.pack(fill="x")
         self.busca.trace_add("write", lambda *_: self.filtrar())
-        ttk.Button(esq, text="Adicionar ao orçamento", command=self.adicionar).pack(side="bottom", fill="x",
-                                                                                   pady=(px(8), 0))
+        for texto, comando in (("Item avulso...", self.novo_avulso),
+                               ("Adicionar ao orçamento", self.adicionar)):  # de baixo para cima
+            ttk.Button(esq, text=texto, command=comando).pack(side="bottom", fill="x", pady=(px(8), 0))
         quadro, self.lista = criar_tabela(esq, px, {"nome": ("", 200, "w"), "preco": ("", 95, "e")},
                                           estilo="Catalogo.Treeview", show="")
         quadro.pack(fill="both", expand=True)
@@ -282,20 +286,20 @@ class App:
         dir_.pack(side="left", fill="both", expand=True, padx=(px(12), 0), pady=(px(4), px(10)))
         campos = ttk.Frame(dir_)
         campos.pack(side="bottom", fill="x", pady=(px(8), 0))
-        self.qtd, self.desc = tk.StringVar(), tk.StringVar()
-        self.botao_remover = ttk.Button(campos, text="Remover", command=self.remover)
-        self.botao_remover.pack(side="right")
+        self.aviso_linha = ttk.Label(campos)
+        self.aviso_linha.pack(fill="x", pady=(0, px(4)))
+        self.preco, self.qtd, self.desc = tk.StringVar(), tk.StringVar(), tk.StringVar()
         self.campos_linha = []
-        for rotulo, var in (("Desc. %", self.desc), ("Qtd", self.qtd)):  # da direita para a esquerda
+        for rotulo, var in (("Preço", self.preco), ("Qtd", self.qtd), ("Desc. %", self.desc)):
+            ttk.Label(campos, text=rotulo, style="Suave.TLabel").pack(side="left")
             campo = ttk.Entry(campos, textvariable=var, width=8, font=(FONTE, 10))
-            campo.pack(side="right", padx=(px(4), px(10)))
-            ttk.Label(campos, text=rotulo, style="Suave.TLabel").pack(side="right")
+            campo.pack(side="left", padx=(px(4), px(10)))
             var.trace_add("write", lambda *_: self.aplicar_linha())
             campo.bind("<Return>", lambda _: focar(self.campo_busca))
             self.campos_linha.append(campo)
-        self.campo_qtd = self.campos_linha[1]
-        self.aviso_linha = ttk.Label(campos)
-        self.aviso_linha.pack(side="left", fill="x", expand=True)
+        self.campo_preco, self.campo_qtd, _ = self.campos_linha
+        self.botao_remover = ttk.Button(campos, text="Remover", command=self.remover)
+        self.botao_remover.pack(side="right")
         quadro, self.tabela = criar_tabela(dir_, px, {
             "item": ("Item", 200, "w"), "qtd": ("Qtd", 60, "e"), "preco": ("Preço unit.", 100, "e"),
             "desc": ("Desc.", 60, "e"), "subtotal": ("Subtotal", 110, "e")})
@@ -327,8 +331,11 @@ class App:
             ("Excluir", self.excluir_salvo, "TButton", True),
             ("Duplicar", lambda: self.abrir_salvo(duplicar=True), "TButton", True),
             ("Abrir", self.abrir_salvo, "Principal.TButton", True)))
-        self.aviso_salvos = ttk.Label(aba, style="Suave.TLabel")
-        self.aviso_salvos.pack(side="bottom", anchor="w", pady=(self.px(8), 0))
+        rodape = ttk.Frame(aba)
+        rodape.pack(side="bottom", fill="x", pady=(self.px(8), 0))
+        ttk.Button(rodape, text="Abrir pasta dos PDFs", command=self.abrir_pasta).pack(side="right")
+        self.aviso_salvos = ttk.Label(rodape, style="Suave.TLabel")
+        self.aviso_salvos.pack(side="left")
         quadro, self.tabela_salvos = criar_tabela(aba, self.px, {
             "cliente": ("Cliente", 360, "w"), "data": ("Alterado em", 150, "e"),
             "itens": ("Itens", 70, "e"), "total": ("Total", 130, "e")})
@@ -460,12 +467,24 @@ class App:
         return self.cadastro[int(sel[0])] if sel else None
 
     def novo_cadastro(self):
-        JanelaItem(self, None, lambda item: gravar_item(ITENS, item))
+        self.janela_cadastro("Novo item")
 
     def editar_cadastro(self):
         antigo = self.item_cadastro()
         if antigo:
-            JanelaItem(self, antigo, lambda item: gravar_item(ITENS, item, antigo.codigo))
+            self.janela_cadastro("Editar item", antigo.codigo, antigo.nome, texto_preco(antigo.preco))
+
+    def janela_cadastro(self, titulo, codigo="", nome="", preco=""):
+        def confirmar(*textos):
+            item = validar_item(*textos)
+            gravar_item(ITENS, item, codigo or None)
+            return item
+
+        def depois(item):
+            self.recarregar(avisar=False)
+            self.selecionar_cadastro(item.codigo)
+        JanelaItem(self, titulo, "Salvar item", (("codigo", "Código", codigo), ("nome", "Nome", nome),
+                                                 ("preco", "Preço (R$)", preco)), confirmar, depois)
 
     def excluir_cadastro(self):
         item = self.item_cadastro()
@@ -486,10 +505,23 @@ class App:
         if not sel:
             return self.erro_busca.config(text="Escolha um item da lista." if self.filtrados
                                           else "Nenhum item encontrado.")
-        self.erro_busca.config(text="")
-        self.linhas.append([self.filtrados[int(sel[0])], Decimal(1), Decimal(0)])
+        item = self.filtrados[int(sel[0])]
+        for n, (existente, _, _) in enumerate(self.linhas):
+            if existente.codigo == item.codigo:
+                marcar(self.tabela, str(n))
+                self.carregar_linha()
+                self.erro_busca.config(text="Este item já está no orçamento.")
+                return focar(self.campo_qtd)
+        self.incluir(item)
+
+    def incluir(self, item):
+        self.linhas.append([item, Decimal(1), Decimal(0)])
         self.redesenhar(selecionar=len(self.linhas) - 1)
         focar(self.campo_qtd)
+
+    def novo_avulso(self):
+        JanelaItem(self, "Item avulso (só neste orçamento)", "Adicionar",
+                   (("nome", "Nome", ""), ("preco", "Preço (R$)", "")), validar_avulso, self.incluir)
 
     def selecionada(self):
         sel = self.tabela.selection()
@@ -500,30 +532,32 @@ class App:
         i = self.selecionada()
         if i is not None and i == self.carregada:
             return
-        self.carregada = None  # os traces de qtd/desc não aplicam nada enquanto os campos são preenchidos
+        self.carregada = None  # os traces dos campos não aplicam nada enquanto os campos são preenchidos
         self.habilitar([*self.campos_linha, self.botao_remover], i is not None)
+        self.preco.set("" if i is None else texto_preco(self.linhas[i][0].preco))
         self.qtd.set("" if i is None else formatar_numero(self.linhas[i][1]))
         self.desc.set("" if i is None else formatar_numero(self.linhas[i][2]))
         self.carregada = i
         self.aplicar_linha()
 
     def aplicar_linha(self):
-        """Aplica na linha o que está digitado em Qtd e Desc. True se for válido."""
+        """Aplica na linha o que está digitado em Preço, Qtd e Desc. True se for válido."""
         i = self.carregada
         if i is None:
             self.aviso_linha.config(style="Suave.TLabel", text="Selecione um item para alterar ou remover."
                                     if self.linhas else "Adicione itens da lista ao lado.")
             return True
-        item = self.linhas[i][0]
         try:
+            item = replace(self.linhas[i][0], preco=ler_preco(self.preco.get()))
             qtd, desc = ler_decimal(self.qtd.get()), ler_decimal(self.desc.get().strip() or "0")
             subtotal_linha(item.preco, qtd, desc)  # valida as faixas
         except ValueError as e:
             texto = str(e) if not str(e).startswith("número inválido") else "digite apenas números"
-            self.aviso_linha.config(style="Erro.TLabel", text=texto[0].upper() + texto[1:] + ".")
+            self.aviso_linha.config(style="Erro.TLabel", text=texto[0].upper() + texto[1:].rstrip(".") + ".")
+            self.campo_com_erro = self.campo_preco if isinstance(e, ErroCampo) else self.campo_qtd
             return False
         self.aviso_linha.config(style="Negrito.TLabel", text=item.nome)
-        self.linhas[i][1:] = qtd, desc
+        self.linhas[i] = [item, qtd, desc]
         self.tabela.item(str(i), values=self.valores_linha(self.linhas[i]))
         self.atualizar_totais()
         return True
@@ -543,6 +577,7 @@ class App:
 
     def redesenhar(self, selecionar=None):
         self.carregada = None
+        self.erro_busca.config(text="")
         self.tabela.delete(*self.tabela.get_children())
         for n, linha in enumerate(self.linhas):
             self.tabela.insert("", "end", iid=str(n), values=self.valores_linha(linha))
@@ -604,7 +639,7 @@ class App:
             self.erro_busca.config(text="Adicione pelo menos um item.")
             problemas.append(self.campo_busca)
         if not self.aplicar_linha():
-            problemas.append(self.campo_qtd)
+            problemas.append(self.campo_com_erro)
         if not self.atualizar_totais():
             problemas.append(self.campo_desc_geral)
         if problemas:
@@ -699,9 +734,31 @@ class App:
             self.listar_salvos()
             return self.erro(f"Não foi possível abrir o orçamento:\n{e}")
         if duplicar:
-            self.mostrar("", o.desconto_geral, o.linhas)
+            self.mostrar("", o.desconto_geral, self.precos_do_cadastro(o.linhas))
         else:
             self.mostrar(o.cliente, o.desconto_geral, o.linhas, o.caminho)
+
+    def precos_do_cadastro(self, linhas):
+        """Linhas da cópia, com os preços do cadastro se algum for diferente e o usuário quiser."""
+        def atual(item):
+            return self.itens.get(item.codigo, item).preco
+
+        mudaram = list(dict.fromkeys(i for i, _, _ in linhas if atual(i) != i.preco))
+        if not mudaram:
+            return linhas
+        lista = "\n".join(f"{i.nome}: {formatar_brl(i.preco)} → {formatar_brl(atual(i))}" for i in mudaram[:15])
+        extra = f"\n... e mais {len(mudaram) - 15}" if len(mudaram) > 15 else ""
+        if not messagebox.askyesno(TITULO, f"O preço destes itens é diferente no cadastro:\n\n{lista}{extra}\n\n"
+                                           "Usar os preços do cadastro na cópia?", parent=self.root):
+            return linhas
+        return [[replace(i, preco=atual(i)), q, d] for i, q, d in linhas]
+
+    def abrir_pasta(self):
+        try:
+            ORCAMENTOS.mkdir(parents=True, exist_ok=True)
+            os.startfile(ORCAMENTOS)
+        except OSError as e:
+            self.erro(f"Não foi possível abrir a pasta dos PDFs:\n{ORCAMENTOS}\n\n{e}")
 
     def excluir_salvo(self):
         o = self.salvo_selecionado()

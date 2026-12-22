@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "inventariar"))
 from orcamento import Item  # noqa: E402
-from pdf import gerar_pdf  # noqa: E402
+from pdf import gerar_pdf, montar_resumo, montar_tabela  # noqa: E402
 
 AGORA = datetime(2026, 12, 17, 9, 5)
 LINHAS = [
@@ -34,3 +34,21 @@ def test_cliente_so_com_caracteres_invalidos(tmp_path):
 def test_muitas_linhas_quebram_pagina(tmp_path):
     linhas = [(Item(f"X{n}", "Item", D("1")), D("1"), D("0")) for n in range(80)]
     assert gerar_pdf(tmp_path, "Empresa", "Cli", linhas, D("0"), AGORA).read_bytes().count(b"/Type /Page\n") >= 2
+
+
+def test_desconto_so_aparece_quando_ha():
+    colunas, *corpo = montar_tabela(LINHAS)
+    assert [c[0] for c in colunas] == ["Código", "Item", "Qtd", "Preço unit.", "Desc. %", "Subtotal"]
+    assert corpo[1] == ("S001", "Mão de obra (hora)", "1,5", "R$ 80,00", "0%", "R$ 120,00")
+    assert montar_resumo(LINHAS, D("5")) == [("Subtotal", "R$ 165,00"), ("Desconto geral (5%)", "- R$ 8,25"),
+                                             ("Total", "R$ 156,75")]
+
+    colunas, *corpo = montar_tabela(LINHAS[1:])
+    assert [c[0] for c in colunas] == ["Código", "Item", "Qtd", "Preço unit.", "Subtotal"]
+    assert corpo == [("S001", "Mão de obra (hora)", "1,5", "R$ 80,00", "R$ 120,00")]
+    assert montar_resumo(LINHAS, D("0")) == [("Total", "R$ 165,00")]
+
+
+def test_pdf_com_item_avulso_e_sem_desconto(tmp_path):
+    linhas = [(Item("", "Conserto do portão", D("150")), D("1"), D("0"))]
+    assert gerar_pdf(tmp_path, "Empresa", "Ana", linhas, D("0"), AGORA).read_bytes().startswith(b"%PDF")

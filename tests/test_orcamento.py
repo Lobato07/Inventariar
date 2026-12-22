@@ -138,3 +138,25 @@ def test_gravar_em_arquivo_ansi(tmp_path):
 def test_valor_grande_demais_e_valueerror():
     with pytest.raises(ValueError):
         orcamento.subtotal_linha(D("0.5"), D("1e40"))
+
+
+def test_ler_preco():
+    assert orcamento.ler_preco(" 1500,00 ") == D("1500") and orcamento.ler_preco("0") == 0
+    for texto in ("", " ", "-1", "1.500", "1.500,00", "abc", "1e40"):
+        with pytest.raises(orcamento.ErroCampo) as e:
+            orcamento.ler_preco(texto)
+        assert e.value.campo == "preco"
+
+
+def test_validar_avulso():
+    assert orcamento.validar_avulso(" Conserto;  portão ", "150") == orcamento.Item("", "Conserto; portão", D(150))
+    for dados, campo in ((("  ", "1"), "nome"), (("a", ""), "preco")):
+        with pytest.raises(orcamento.ErroCampo) as e:
+            orcamento.validar_avulso(*dados)
+        assert e.value.campo == campo
+
+
+@pytest.mark.parametrize("valor, texto", [("0.50", "0,50"), ("1E+3", "1000"), ("0.005", "0,005")])
+def test_texto_preco_vai_e_volta(valor, texto):
+    assert orcamento.texto_preco(D(valor)) == texto
+    assert orcamento.ler_preco(texto) == D(valor)

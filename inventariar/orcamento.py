@@ -86,9 +86,31 @@ def carregar_itens(caminho):
     return itens, avisos
 
 
+def ler_preco(texto):
+    """Preço digitado pelo usuário. ErroCampo se inválido."""
+    texto = texto.strip()
+    if not texto:
+        raise ErroCampo("preco", "Preencha o preço.")
+    try:
+        if re.fullmatch(r"\d{1,3}(\.\d{3})+", texto):  # "1.500" seria lido como 1,50
+            raise ValueError
+        valor = ler_decimal(texto)
+        arredondar(valor)
+    except ValueError:
+        raise ErroCampo("preco", "Preço inválido. Use só vírgula nos centavos (ex.: 1500,00).") from None
+    if valor < 0:
+        raise ErroCampo("preco", "O preço não pode ser negativo.")
+    return valor
+
+
+def texto_preco(valor):
+    """Preço como se digita: Decimal('0.50') -> '0,50'."""
+    return format(valor, "f").replace(".", ",")
+
+
 def validar_item(codigo, nome, preco):
     """Item a partir dos textos digitados no cadastro. ErroCampo se algum for inválido."""
-    codigo, nome, preco = (" ".join(t.split()) for t in (codigo, nome, preco))
+    codigo, nome = (" ".join(t.split()) for t in (codigo, nome))
     for campo, rotulo, texto in (("codigo", "o código", codigo), ("nome", "o nome", nome)):
         if not texto:
             raise ErroCampo(campo, f"Preencha {rotulo}.")
@@ -96,18 +118,15 @@ def validar_item(codigo, nome, preco):
             raise ErroCampo(campo, "Não use ponto e vírgula (;).")
     if codigo.startswith("#"):
         raise ErroCampo("codigo", "O código não pode começar com #.")
-    if not preco:
-        raise ErroCampo("preco", "Preencha o preço.")
-    try:
-        if re.fullmatch(r"\d{1,3}(\.\d{3})+", preco):  # "1.500" seria lido como 1,50
-            raise ValueError
-        valor = ler_decimal(preco)
-        arredondar(valor)
-    except ValueError:
-        raise ErroCampo("preco", "Preço inválido. Use só vírgula nos centavos (ex.: 1500,00).") from None
-    if valor < 0:
-        raise ErroCampo("preco", "O preço não pode ser negativo.")
-    return Item(codigo, nome, valor)
+    return Item(codigo, nome, ler_preco(preco))
+
+
+def validar_avulso(nome, preco):
+    """Item só do orçamento: sem código e fora do itens.txt. ErroCampo se algum texto for inválido."""
+    nome = " ".join(nome.split())
+    if not nome:
+        raise ErroCampo("nome", "Preencha o nome.")
+    return Item("", nome, ler_preco(preco))
 
 
 def _codigos(linhas):
@@ -128,7 +147,7 @@ def gravar_item(caminho, item, codigo_antigo=None):
     codigos = _codigos(linhas)
     if item.codigo != codigo_antigo and item.codigo in codigos:
         raise ErroCampo("codigo", f"O código {item.codigo} já está em uso.")
-    nova = f"{item.codigo};{item.nome};{format(item.preco, 'f').replace('.', ',')}"
+    nova = f"{item.codigo};{item.nome};{texto_preco(item.preco)}"
     if codigo_antigo is None:
         linhas.append(nova)
     elif codigo_antigo in codigos:

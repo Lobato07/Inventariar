@@ -1,0 +1,97 @@
+COMO LANÇAR UMA ATUALIZAÇÃO DO INVENTARIAR
+==========================================
+
+Quando você publica uma versão nova, quem já tem o programa instalado
+recebe um aviso ao abrir o Inventariar e pode atualizar com um clique.
+Tudo acontece no GitHub: você só precisa enviar o código com uma "tag".
+
+
+ANTES DE COMEÇAR
+----------------
+- Faça as alterações no código e confira se está tudo funcionando:
+      python -m pytest
+      python inventariar/main.py
+
+
+PASSO 1 - Escolher o número da nova versão
+------------------------------------------
+A versão tem o formato X.Y.Z (ex.: 1.0.0). Sugestão:
+- Correção pequena ............ 1.0.0 -> 1.0.1
+- Novidade/recurso novo ....... 1.0.1 -> 1.1.0
+- Mudança grande .............. 1.1.0 -> 2.0.0
+
+A versão nova precisa ser MAIOR que a atual, senão os usuários não
+recebem o aviso de atualização.
+
+
+PASSO 2 - Mudar a versão no arquivo inventariar/versao.py
+---------------------------------------------------------
+O arquivo tem uma linha só. Troque o número, por exemplo:
+      VERSAO = "1.0.1"
+
+
+PASSO 3 - Salvar (commit) e criar a tag
+---------------------------------------
+No terminal, dentro da pasta do projeto:
+      git add -A
+      git commit -m "Versão 1.0.1"
+      git tag v1.0.1
+
+Atenção: a tag é a versão com um "v" na frente e precisa ser IGUAL
+ao número do versao.py (versao.py "1.0.1"  ->  tag v1.0.1).
+
+
+PASSO 4 - Enviar para o GitHub
+------------------------------
+      git push origin main v1.0.1
+
+Isso envia o código e a tag. Ao receber a tag, o GitHub sozinho:
+  1. roda os testes;
+  2. confere se a tag é igual ao versao.py;
+  3. gera o Inventariar.exe e o instalador;
+  4. cria a Release com o arquivo Inventariar-Setup.exe.
+Leva uns 5 minutos.
+
+
+PASSO 5 - Conferir
+------------------
+Acompanhe em:
+      https://github.com/Lobato07/Inventariar/actions
+- Bolinha verde: deu certo. A versão aparece em
+      https://github.com/Lobato07/Inventariar/releases
+- X vermelho: algo falhou (ex.: teste quebrado ou tag diferente do
+  versao.py). Clique na execução para ver o erro. Nada foi publicado.
+
+A partir daí, quem abrir o Inventariar com internet vê a mensagem
+"Nova versão X disponível... Atualizar agora?". Se aceitar, o programa
+fecha, instala a versão nova e abre de novo. Se o orçamento na tela tiver
+alterações não salvas, ele pergunta antes se quer salvar.
+
+
+SE DER ERRADO
+-------------
+* A execução não apareceu no Actions:
+  apague a tag no GitHub e envie de novo:
+      git push origin :refs/tags/v1.0.1
+      git push origin v1.0.1
+
+* Falhou (X vermelho) e você precisa corrigir algo:
+  1. corrija o código e faça um novo commit;
+  2. apague a tag antiga (no seu PC e no GitHub) e crie de novo:
+      git tag -d v1.0.1
+      git push origin :refs/tags/v1.0.1
+      git tag v1.0.1
+      git push origin main v1.0.1
+
+* Publicou uma versão com problema:
+  não apague a versão para usar o mesmo número de novo; lance logo uma
+  versão nova (ex.: 1.0.2) com a correção. Quem já atualizou recebe a
+  correção.
+
+
+OBSERVAÇÕES
+-----------
+- Os dados dos usuários (itens.txt, config.txt e a pasta orcamentos)
+  nunca são apagados pela atualização.
+- Sem internet o programa funciona normalmente; só não verifica
+  atualizações.

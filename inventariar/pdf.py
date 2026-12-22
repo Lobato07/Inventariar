@@ -9,6 +9,8 @@ from fpdf import FPDF
 from orcamento import formatar_brl, formatar_numero, subtotal_linha, totais
 
 FONTES = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
+COLUNAS = (("Código", 15, "LEFT"), ("Item", 45, "LEFT"), ("Qtd", 10, "RIGHT"),
+           ("Preço unit.", 18, "RIGHT"), ("Desc. %", 12, "RIGHT"), ("Subtotal", 20, "RIGHT"))
 
 
 def nome_arquivo(pasta, cliente, agora):
@@ -21,10 +23,31 @@ def nome_arquivo(pasta, cliente, agora):
     return caminho
 
 
+def montar_tabela(linhas):
+    """[colunas, linha, linha...]. "Desc. %" só entra se algum item tiver desconto."""
+    tabela = [COLUNAS] + [(item.codigo, item.nome, formatar_numero(qtd), formatar_brl(item.preco),
+                           f"{formatar_numero(desc)}%", formatar_brl(subtotal_linha(item.preco, qtd, desc)))
+                          for item, qtd, desc in linhas]
+    if not any(desc for _, _, desc in linhas):
+        tabela = [l[:4] + l[5:] for l in tabela]
+    return tabela
+
+
+def montar_resumo(linhas, desconto_geral):
+    """(rótulo, valor) do rodapé. Sem desconto geral, só o total."""
+    subtotal, desconto, total = totais([(i.preco, q, d) for i, q, d in linhas], desconto_geral)
+    resumo = [("Subtotal", formatar_brl(subtotal)),
+              (f"Desconto geral ({formatar_numero(desconto_geral)}%)", "- " + formatar_brl(desconto)),
+              ("Total", formatar_brl(total))]
+    return resumo if desconto_geral else resumo[-1:]
+
+
 def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None):
     """linhas: (Item, qtd, desconto %). Retorna o caminho do PDF criado."""
     agora = agora or datetime.now()
-    subtotal, desconto, total = totais([(i.preco, q, d) for i, q, d in linhas], desconto_geral)
+    colunas, *corpo = montar_tabela(linhas)
+    titulos, larguras, lados = zip(*colunas)
+    resumo = montar_resumo(linhas, desconto_geral)
 
     pdf = FPDF(format="A4")
     pdf.add_font("Arial", "", FONTES / "arial.ttf")
@@ -39,17 +62,11 @@ def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None):
     pdf.ln(5)
 
     pdf.set_font("Arial", "", 10)
-    with pdf.table(col_widths=(15, 45, 10, 18, 12, 20),
-                   text_align=("LEFT", "LEFT", "RIGHT", "RIGHT", "RIGHT", "RIGHT")) as tabela:
-        tabela.row(("Código", "Item", "Qtd", "Preço unit.", "Desc. %", "Subtotal"))
-        for item, qtd, desc in linhas:
-            tabela.row((item.codigo, item.nome, formatar_numero(qtd), formatar_brl(item.preco),
-                        f"{formatar_numero(desc)}%", formatar_brl(subtotal_linha(item.preco, qtd, desc))))
+    with pdf.table(col_widths=larguras, text_align=lados) as tabela:
+        for linha in (titulos, *corpo):
+            tabela.row(linha)
 
     pdf.ln(5)
-    resumo = [("Subtotal", formatar_brl(subtotal)),
-              (f"Desconto geral ({formatar_numero(desconto_geral)}%)", "- " + formatar_brl(desconto)),
-              ("Total", formatar_brl(total))]
     for rotulo, valor in resumo:
         pdf.set_font("Arial", "B" if rotulo == "Total" else "", 12 if rotulo == "Total" else 11)
         pdf.cell(140, 8, rotulo, align="R")
