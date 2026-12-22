@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inventariar: orçamentos em PDF para quem vende e presta serviço</title>
+<meta name="description" content="Monte o orçamento, ajuste preço e desconto e gere o PDF com o nome da sua empresa. Para Windows, gratuito durante o período de testes.">
+<meta property="og:title" content="Inventariar: orçamento pronto antes de o cliente esfriar">
+<meta property="og:description" content="Monte o orçamento, ajuste preço e desconto e gere o PDF com o nome da sua empresa.">
+<meta property="og:image" content="https://lobato07.github.io/Inventariar/imagens/orcamento.png">
+<link rel="icon" href="imagens/icone.svg" type="image/svg+xml">
+<style>
+:root{--azul:#1b3a9c;--azul-escuro:#142c78;--amarelo:#ffd23f;--via:#fff1b8;--fundo:#f3f5fb;--texto:#16203a;--suave:#4a5573;--linha:#c9d1e6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:17px/1.6 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--texto);background:#fff}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2.3rem,5.2vw,3.9rem);line-height:1.06;letter-spacing:-.03em;font-weight:800;text-wrap:balance}
+h2{font-size:clamp(1.7rem,3.2vw,2.4rem);line-height:1.15;letter-spacing:-.02em;font-weight:800;text-wrap:balance}
+h3{font-size:1.12rem;line-height:1.35}
+a{color:var(--azul)}
+img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid var(--texto);outline-offset:3px}
+.c{width:min(1120px,100% - 40px);margin-inline:auto}
+.azul{background:var(--azul);color:#fff}
+.azul :focus-visible{outline-color:#fff}
+.bt{display:inline-block;background:var(--amarelo);color:var(--texto);font-weight:700;text-decoration:none;padding:15px 26px;border-radius:4px}
+.bt:hover{background:#ffde70}
+.topo{display:flex;align-items:center;gap:14px 28px;flex-wrap:wrap;padding:20px 0}
+.marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem;color:#fff;text-decoration:none;margin-right:auto}
+.marca img{width:36px;height:36px;border-radius:8px;outline:1px solid #8ea2e2}
+.topo nav{display:flex;gap:4px 22px;flex-wrap:wrap}
+.topo nav a{color:#fff;text-underline-offset:5px;padding:8px 0}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:56px;align-items:center;padding:48px 0 88px}
+.hero .txt{display:grid;gap:22px;justify-items:start}
+.hero .txt>p{font-size:1.18rem;max-width:34em;color:#e3e9fb}
+.hero .txt .nota{font-size:.95rem;color:#d5def8}
+
+.talao{background:#fff;color:var(--texto);max-width:440px;width:100%;justify-self:end;box-shadow:12px 12px 0 var(--azul-escuro)}
+.furos{height:30px;background:radial-gradient(circle at 50% 55%,var(--azul) 0 5px,transparent 5.6px) 0 0/40px 100% repeat-x}
+.talao .in{padding:6px 24px 18px}
+.talao .cab{display:flex;justify-content:space-between;gap:12px;font-size:.92rem;color:var(--suave);border-bottom:2px solid var(--azul);padding-bottom:8px}
+.talao .cab strong{color:var(--texto);display:block;font-size:1.08rem}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto 104px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--linha)}
+.ln small{display:block;color:var(--suave);font-size:.84rem;line-height:1.3}
+.ln>div:first-child{line-height:1.3}
+.ln output,.tot output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qt{display:flex;align-items:center}
+.qt button{width:36px;height:36px;border:1px solid var(--linha);background:var(--fundo);color:var(--azul);font-family:inherit;font-size:1.1rem;font-weight:700;line-height:1;cursor:pointer}
+.qt button:hover{background:var(--via)}
+.qt span{min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.dsc{display:grid;gap:2px;padding-top:14px}
+.dsc label{display:flex;justify-content:space-between;font-size:.95rem}
+.dsc input{width:100%;height:32px;margin:0;accent-color:var(--azul);cursor:pointer}
+.tot{background:var(--amarelo);padding:14px 24px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.tot output{font-size:2.05rem;line-height:1.2;font-weight:800;color:var(--azul)}
+.legenda{font-size:.92rem;color:#d5def8;max-width:440px;width:100%;justify-self:end;margin-top:26px}
+
+section{padding:84px 0}
+.tela{background:var(--fundo)}
+.tela .c{display:grid;gap:18px}
+.tela p{max-width:40em;color:var(--suave)}
+.tela img{margin-top:18px;border:1px solid var(--linha);width:100%}
+.vant{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:32px 64px}
+.vant dl{margin:0;border-top:2px solid var(--azul)}
+.vant dl div{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:4px 28px;padding:18px 0;border-bottom:1px solid var(--linha)}
+.vant dt{font-weight:700}
+.vant dd{margin:0;color:var(--suave)}
+.passos{background:var(--via)}
+.passos ol{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px}
+.passos li{counter-increment:p;border-top:2px solid var(--texto);padding-top:14px}
+.passos li::before{content:counter(p);font-size:2.4rem;line-height:1.2;font-weight:800;color:var(--azul)}
+.baixar .c{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px 64px;align-items:start}
+.baixar .a{display:grid;gap:20px;justify-items:start}
+.baixar ul{margin:0;padding-left:1.2em;display:grid;gap:10px}
+.faq details{border-bottom:1px solid var(--linha)}
+.faq summary{cursor:pointer;padding:17px 0;font-weight:700}
+.faq summary:hover{color:var(--azul)}
+.faq details p{padding:0 0 20px;color:var(--suave);max-width:44em}
+.faq .lista{margin-top:28px;border-top:2px solid var(--azul)}
+code{background:var(--fundo);padding:2px 6px;overflow-wrap:anywhere}
+footer{background:var(--fundo);padding:52px 0}
+footer .c{display:flex;flex-wrap:wrap;gap:20px 56px;align-items:end}
+footer .c>div:first-child{flex:1 1 300px}
+footer p{color:var(--suave)}
+footer a{overflow-wrap:anywhere}
+@media (max-width:860px){
+ .hero{grid-template-columns:minmax(0,1fr);gap:40px;padding:28px 0 64px}
+ .talao,.legenda{justify-self:start}
+ .vant,.passos ol,.baixar .c{grid-template-columns:minmax(0,1fr)}
+ section{padding:60px 0}
+}
+@media (max-width:480px){
+ .vant dl div{grid-template-columns:minmax(0,1fr)}
+ .talao .in,.tot{padding-inline:16px}
+ .ln{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+ .ln output{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<div class="azul">
+ <div class="c">
+  <header class="topo">
+   <a class="marca" href="#"><img src="imagens/icone.svg" alt="" width="36" height="36">Inventariar</a>
+   <nav aria-label="Principal"><a href="#como">Como funciona</a><a href="#duvidas">Dúvidas</a><a href="#contato">Contato</a></nav>
+  </header>
+  <main class="hero" id="inicio">
+   <div class="txt">
+    <h1>Orçamento pronto antes de o cliente esfriar</h1>
+    <p>Escolha os itens, ajuste preço e desconto e gere um PDF com o nome da sua empresa. Tudo no seu computador, sem planilha.</p>
+    <a class="bt" href="https://github.com/Lobato07/Inventariar/releases/latest/download/Inventariar-Setup.exe">Baixar para Windows</a>
+    <p class="nota">Em fase de testes: o uso é gratuito neste período.</p>
+   </div>
+   <div>
+    <div class="talao" role="group" aria-label="Orçamento de demonstração">
+     <div class="furos" aria-hidden="true"></div>
+     <div class="in">
+      <div class="cab"><span><strong>Silva Reformas</strong>Para: Ana Souza</span><span>Exemplo</span></div>
+      <div class="ln" data-preco="38990" data-qtd="2"><div>Tinta branca 18 L<small>R$ 389,90</small></div><div class="qt"></div><output></output></div>
+      <div class="ln" data-preco="7450" data-qtd="3"><div>Massa corrida 25 kg<small>R$ 74,50</small></div><div class="qt"></div><output></output></div>
+      <div class="ln" data-preco="8000" data-qtd="16"><div>Mão de obra (hora)<small>R$ 80,00</small></div><div class="qt"></div><output></output></div>
+      <div class="dsc"><label for="desc"><span>Desconto</span><output id="descv" for="desc"></output></label><input id="desc" type="range" min="0" max="20" value="5"></div>
+     </div>
+     <div class="tot"><span>Total</span><output id="total" aria-live="polite"></output></div>
+    </div>
+    <p class="legenda">Experimente: mude as quantidades e o desconto. No app, o total também aparece na hora.</p>
+   </div>
+  </main>
+ </div>
+</div>
+
+<section class="tela">
+ <div class="c">
+  <h2>Seus itens de um lado, o orçamento do outro</h2>
+  <p>Busque pelo nome ou código, aperte Enter e informe a quantidade. O total fica sempre à vista.</p>
+  <img src="imagens/orcamento.png" width="1080" height="640" alt="Tela do Inventariar: lista de itens à esquerda, orçamento de Ana Souza à direita e o total de R$ 2.190,03 na faixa amarela">
+ </div>
+</section>
+
+<section>
+ <div class="c vant">
+  <h2>Feito para quem negocia todo dia</h2>
+  <dl>
+   <div><dt>Preço por cliente</dt><dd>Mude o preço só naquele orçamento. Seu cadastro continua igual.</dd></div>
+   <div><dt>Serviço fora da lista</dt><dd>Inclua um item avulso na hora, com nome e preço.</dd></div>
+   <div><dt>Desconto do seu jeito</dt><dd>Por item, no total ou nos dois. Se não houver desconto, ele nem aparece no PDF.</dd></div>
+   <div><dt>Orçamentos guardados</dt><dd>Abra, altere ou duplique quando outro cliente pedir algo parecido.</dd></div>
+   <div><dt>Preço antigo não passa batido</dt><dd>Ao duplicar, o app mostra o que mudou no cadastro e pergunta qual preço usar.</dd></div>
+   <div><dt>Dados no seu computador</dt><dd>Itens, clientes e orçamentos não vão para a internet. O app só a usa para verificar atualizações.</dd></div>
+  </dl>
+ </div>
+</section>
+
+<section class="passos" id="como">
+ <div class="c">
+  <h2>Do cadastro ao PDF em três passos</h2>
+  <ol>
+   <li><h3>Cadastre seus itens</h3><p>Código, nome e preço. Se já tiver uma lista, dá para colar tudo de uma vez.</p></li>
+   <li><h3>Monte o orçamento</h3><p>Escolha os itens e ajuste quantidade, preço e desconto.</p></li>
+   <li><h3>Gere o PDF</h3><p>O arquivo abre na hora, pronto para enviar, e o orçamento fica salvo.</p></li>
+  </ol>
+ </div>
+</section>
+
+<section class="azul baixar" id="baixar">
+ <div class="c">
+  <div class="a">
+   <h2>Teste no seu próximo orçamento</h2>
+   <p>Instala sem precisar de administrador e funciona sem internet.</p>
+   <a class="bt" href="https://github.com/Lobato07/Inventariar/releases/latest/download/Inventariar-Setup.exe">Baixar para Windows</a>
+  </div>
+  <ul>
+   <li>Abra o arquivo baixado, escolha a pasta e conclua.</li>
+   <li>O Windows pode avisar que o editor é desconhecido, porque o instalador ainda não tem assinatura digital. Se você baixou por esta página, clique em <strong>Mais informações</strong> e em <strong>Executar assim mesmo</strong>.</li>
+   <li>Quando houver versão nova, o app avisa e pergunta se você quer atualizar.</li>
+  </ul>
+ </div>
+</section>
+
+<section class="faq" id="duvidas">
+ <div class="c">
+  <h2>Dúvidas comuns</h2>
+  <div class="lista">
+   <details><summary>Quanto custa?</summary><p>O Inventariar está em fase de testes e, neste período, o uso é gratuito. As condições podem mudar nas próximas versões.</p></details>
+   <details><summary>Tenho muitos itens. Preciso digitar um por um?</summary><p>Não. Na aba Itens, clique em “Abrir itens.txt” e cole sua lista, com um item por linha no formato <code>codigo;nome;preco</code>. Depois, clique em “Recarregar”.</p></details>
+   <details><summary>Perco meus dados ao atualizar?</summary><p>Não. A atualização mantém seus itens e orçamentos.</p></details>
+   <details><summary>Funciona no celular ou no Mac?</summary><p>Não. Por enquanto, só no Windows.</p></details>
+  </div>
+ </div>
+</section>
+
+<footer id="contato">
+ <div class="c">
+  <div><h2>Fale com a gente</h2><p>Dúvidas, problemas e sugestões ajudam a melhorar o app.</p></div>
+  <p>E-mail<br><a href="mailto:lobatoamorim1@gmail.com">lobatoamorim1@gmail.com</a></p>
+  <p>Telefone<br><a href="tel:+5553981622915">(53) 98162-2915</a></p>
+ </div>
+</footer>
+
+<script>
+// Mesmas regras do app: tudo em centavos, cada linha e o desconto arredondados para o centavo
+const linhas = [...document.querySelectorAll('.ln')], desc = document.getElementById('desc');
+const brl = c => (c / 100).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+function calcular() {
+  let subtotal = 0;
+  for (const l of linhas) {
+    const valor = l.dataset.preco * l.dataset.qtd;
+    l.querySelector('.qt span').textContent = l.dataset.qtd;
+    l.querySelector('output').textContent = brl(valor);
+    subtotal += valor;
+  }
+  document.getElementById('descv').textContent = desc.value + '%';
+  document.getElementById('total').textContent = brl(subtotal - Math.round(subtotal * desc.value / 100));
+}
+for (const l of linhas) {
+  const nome = l.firstElementChild.firstChild.textContent;
+  const botao = (texto, passo, acao) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = texto; b.setAttribute('aria-label', `${acao} ${nome}`);
+    b.onclick = () => { l.dataset.qtd = Math.min(99, Math.max(1, +l.dataset.qtd + passo)); calcular(); };
+    return b;
+  };
+  l.querySelector('.qt').append(botao('−', -1, 'Diminuir'), document.createElement('span'), botao('+', 1, 'Aumentar'));
+}
+desc.oninput = calcular;
+calcular();
+</script>
+</body>
+</html>

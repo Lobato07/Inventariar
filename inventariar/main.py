@@ -9,6 +9,8 @@ from decimal import Decimal
 from pathlib import Path
 from tkinter import messagebox, ttk
 
+from PIL import Image, ImageTk
+
 from orcamento import (ErroCampo, buscar, carregar_itens, excluir_item, formatar_brl, formatar_numero,
                        gravar_item, ler_decimal, ler_preco, subtotal_linha, texto_preco, totais, validar_avulso,
                        validar_item)
@@ -24,10 +26,12 @@ CONFIG = PASTA / "config.txt"
 ORCAMENTOS = PASTA / "orcamentos"
 SALVOS = ORCAMENTOS / "salvos"
 TITULO = "Inventariar"
+ICONE = Path(__file__).with_name("icone.ico")
 
-DESTAQUE, DESTAQUE_ESCURO, FUNDO, PAINEL = "#0d6664", "#0a4f4d", "#f5f7f6", "#ffffff"
-BORDA, CABECALHO, SELECAO = "#d3dad9", "#edf1f0", "#dcecea"
-TEXTO, TEXTO_SUAVE, ERRO = "#1d2b2a", "#4b5c5a", "#b3261e"
+DESTAQUE, DESTAQUE_ESCURO, FUNDO, PAINEL = "#1b3a9c", "#142c78", "#f3f5fb", "#ffffff"
+BORDA, CABECALHO, SELECAO = "#c9d1e6", "#e9edf8", "#fff1b8"
+TEXTO, TEXTO_SUAVE, DESATIVADO, ERRO = "#16203a", "#4a5573", "#8590ab", "#b3261e"
+FAIXA, FAIXA_SUAVE = "#ffd23f", "#3d3a1c"  # rodapé com o total
 FONTE = "Segoe UI"
 
 
@@ -61,26 +65,26 @@ def aplicar_estilo(root):
     e.configure("Suave.TLabel", foreground=TEXTO_SUAVE, font=(FONTE, 9))
     e.configure("Erro.TLabel", foreground=ERRO, font=(FONTE, 9))
     e.configure("Negrito.TLabel", font=(FONTE, 10, "bold"))
-    e.configure("Painel.TFrame", background=PAINEL, bordercolor=BORDA, relief="solid", borderwidth=1)
-    e.configure("Interno.TFrame", background=PAINEL)
-    e.configure("Painel.TLabel", background=PAINEL)
-    e.configure("SuavePainel.TLabel", background=PAINEL, foreground=TEXTO_SUAVE, font=(FONTE, 9))
-    e.configure("ErroPainel.TLabel", background=PAINEL, foreground=ERRO, font=(FONTE, 9))
-    e.configure("Total.TLabel", background=PAINEL, foreground=DESTAQUE, font=(FONTE, 20, "bold"))
+    e.configure("Marca.TLabel", background=PAINEL, foreground=DESTAQUE, font=(FONTE, 12, "bold"))
+    e.configure("Faixa.TFrame", background=FAIXA)
+    e.configure("Faixa.TLabel", background=FAIXA)
+    e.configure("SuaveFaixa.TLabel", background=FAIXA, foreground=FAIXA_SUAVE, font=(FONTE, 9))
+    e.configure("ErroFaixa.TLabel", background=FAIXA, foreground=ERRO, font=(FONTE, 9))
+    e.configure("Total.TLabel", background=FAIXA, foreground=DESTAQUE, font=(FONTE, 20, "bold"))
 
     e.configure("TEntry", fieldbackground=PAINEL, padding=px(5), insertcolor=TEXTO)
     e.map("TEntry", bordercolor=[("focus", DESTAQUE)], lightcolor=[("focus", DESTAQUE)],
           fieldbackground=[("disabled", CABECALHO)], foreground=[("disabled", TEXTO_SUAVE)])
     e.configure("TButton", background=PAINEL, padding=(px(12), px(6)), relief="solid", borderwidth=1)
     e.map("TButton", background=[("disabled", FUNDO), ("active", SELECAO)],
-          foreground=[("disabled", "#8a9795")], bordercolor=[("focus", DESTAQUE)])
+          foreground=[("disabled", DESATIVADO)], bordercolor=[("focus", DESTAQUE)])
     e.configure("Principal.TButton", background=DESTAQUE, foreground=PAINEL, bordercolor=DESTAQUE,
                 lightcolor=DESTAQUE, darkcolor=DESTAQUE, focuscolor=PAINEL, font=(FONTE, 10, "bold"))
     e.map("Principal.TButton", background=[("disabled", CABECALHO), ("active", DESTAQUE_ESCURO)],
-          foreground=[("disabled", "#8a9795")], bordercolor=[("disabled", BORDA), ("focus", TEXTO)],
+          foreground=[("disabled", DESATIVADO)], bordercolor=[("disabled", BORDA), ("focus", TEXTO)],
           lightcolor=[("disabled", CABECALHO)], darkcolor=[("disabled", CABECALHO)])
 
-    e.configure("TNotebook", background=PAINEL, tabmargins=(px(8), px(6), px(8), 0))
+    e.configure("TNotebook", background=PAINEL, tabmargins=(px(156), px(6), px(8), 0))
     e.configure("TNotebook.Tab", background=PAINEL, foreground=TEXTO_SUAVE, padding=(px(16), px(7)))
     e.map("TNotebook.Tab", background=[("selected", DESTAQUE), ("active", SELECAO)],
           foreground=[("selected", PAINEL)], lightcolor=[("selected", DESTAQUE)],
@@ -112,10 +116,10 @@ def criar_tabela(pai, px, colunas, estilo="Treeview", **opcoes):
     return quadro, tabela
 
 
-def criar_campo(pai, rotulo, var, largura=20, painel=False):
+def criar_campo(pai, rotulo, var, largura=20, faixa=False):
     """Rótulo, campo e espaço para o erro, um embaixo do outro. Retorna (quadro, campo, erro)."""
-    sufixo = "Painel" if painel else ""
-    quadro = ttk.Frame(pai, style="Interno.TFrame" if painel else "TFrame")
+    sufixo = "Faixa" if faixa else ""
+    quadro = ttk.Frame(pai, style="Faixa.TFrame" if faixa else "TFrame")
     ttk.Label(quadro, text=rotulo, style=f"Suave{sufixo}.TLabel").pack(anchor="w")
     campo = ttk.Entry(quadro, textvariable=var, width=largura, font=(FONTE, 10))
     campo.pack(fill="x")
@@ -205,6 +209,10 @@ class App:
 
         self.abas = ttk.Notebook(root)
         self.abas.pack(fill="both", expand=True)
+        lado = self.px(26)
+        self.logo = ImageTk.PhotoImage(Image.open(ICONE).resize((lado, lado), Image.LANCZOS), master=root)
+        ttk.Label(self.abas, image=self.logo, text=f" {TITULO}", compound="left", style="Marca.TLabel").place(
+            x=self.px(14), y=self.px(7))
         for titulo, montar in (("Orçamento", self.montar_orcamento), ("Orçamentos salvos", self.montar_salvos),
                                ("Itens", self.montar_itens)):
             aba = ttk.Frame(self.abas, padding=self.px(14))
@@ -226,6 +234,12 @@ class App:
 
     def montar_orcamento(self, aba):
         px = self.px
+        aba.configure(padding=0)  # a faixa do total vai de ponta a ponta
+        rodape = ttk.Frame(aba, style="Faixa.TFrame", padding=(px(14), px(8)))
+        rodape.pack(side="bottom", fill="x")  # antes do resto para nunca sumir quando a janela diminui
+        aba = ttk.Frame(aba, padding=(px(14), px(14), px(14), 0))
+        aba.pack(fill="both", expand=True)
+        rodape.lift()  # Tab passa por ele por último
         topo = ttk.Frame(aba)
         topo.pack(fill="x")
         self.usuario, self.cliente = tk.StringVar(), tk.StringVar()
@@ -240,27 +254,24 @@ class App:
         self.usuario.trace_add("write", lambda *_: self.erro_usuario.config(text=""))
         self.cliente.trace_add("write", lambda *_: self.ao_mudar_cliente())
 
-        # o rodapé é montado antes do meio para nunca sumir quando a janela diminui
-        rodape = ttk.Frame(aba, style="Painel.TFrame", padding=(px(14), px(8)))
-        rodape.pack(side="bottom", fill="x")
         self.desc_geral = tk.StringVar(value="0")
         quadro, self.campo_desc_geral, self.erro_desc_geral = criar_campo(
-            rodape, "Desconto geral %", self.desc_geral, largura=14, painel=True)
+            rodape, "Desconto geral %", self.desc_geral, largura=14, faixa=True)
         quadro.pack(side="left")
         self.desc_geral.trace_add("write", lambda *_: self.atualizar_totais())
         self.valores = []
         for rotulo in ("Subtotal", "Desconto"):
-            quadro = ttk.Frame(rodape, style="Interno.TFrame")
+            quadro = ttk.Frame(rodape, style="Faixa.TFrame")
             quadro.pack(side="left", anchor="n", padx=(px(16), 0))
-            ttk.Label(quadro, text=rotulo, style="SuavePainel.TLabel").pack(anchor="w")
-            valor = ttk.Label(quadro, style="Painel.TLabel")
+            ttk.Label(quadro, text=rotulo, style="SuaveFaixa.TLabel").pack(anchor="w")
+            valor = ttk.Label(quadro, style="Faixa.TLabel")
             valor.pack(anchor="w", pady=(px(4), 0))
             self.valores.append(valor)
         ttk.Button(rodape, text="Gerar PDF", style="Principal.TButton", command=self.gerar).pack(side="right")
         ttk.Button(rodape, text="Salvar", command=self.salvar).pack(side="right", padx=px(8))
-        quadro = ttk.Frame(rodape, style="Interno.TFrame")
+        quadro = ttk.Frame(rodape, style="Faixa.TFrame")
         quadro.pack(side="right", padx=px(10))
-        self.situacao = ttk.Label(quadro, style="SuavePainel.TLabel")
+        self.situacao = ttk.Label(quadro, style="SuaveFaixa.TLabel")
         self.situacao.pack(anchor="e")
         self.total = ttk.Label(quadro, style="Total.TLabel")
         self.total.pack(anchor="e")
@@ -271,9 +282,11 @@ class App:
         quadro, self.campo_busca, self.erro_busca = criar_campo(esq, "Buscar item (código ou nome)", self.busca)
         quadro.pack(fill="x")
         self.busca.trace_add("write", lambda *_: self.filtrar())
-        for texto, comando in (("Item avulso...", self.novo_avulso),
-                               ("Adicionar ao orçamento", self.adicionar)):  # de baixo para cima
-            ttk.Button(esq, text=texto, command=comando).pack(side="bottom", fill="x", pady=(px(8), 0))
+        botoes = ttk.Frame(esq)
+        botoes.pack(side="bottom", fill="x", pady=(px(8), 0))
+        for n, (texto, comando) in enumerate((("Adicionar", self.adicionar), ("Item avulso...", self.novo_avulso))):
+            ttk.Button(botoes, text=texto, command=comando).grid(row=0, column=n, sticky="ew", padx=(px(8) * n, 0))
+            botoes.columnconfigure(n, weight=1, uniform="botoes")
         quadro, self.lista = criar_tabela(esq, px, {"nome": ("", 200, "w"), "preco": ("", 95, "e")},
                                           estilo="Catalogo.Treeview", show="")
         quadro.pack(fill="both", expand=True)
@@ -784,6 +797,7 @@ def main():
         pass
     root = tk.Tk()
     root.title(f"{TITULO} {VERSAO}")
+    root.iconbitmap(default=str(ICONE))
     px = App(root).px
     largura, altura = root.winfo_screenwidth(), root.winfo_screenheight()
     root.minsize(min(px(900), largura), min(px(560), altura - px(80)))

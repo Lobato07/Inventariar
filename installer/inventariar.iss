@@ -1,5 +1,5 @@
 ; Instalador do Inventariar (Inno Setup 6).
-; Antes: pyinstaller --noconsole --clean --noconfirm --name Inventariar inventariar/main.py
+; Antes: pyinstaller --noconsole --clean --noconfirm --name Inventariar --icon inventariar/icone.ico --add-data "inventariar/icone.ico;." inventariar/main.py
 ; itens.txt e config.txt NÃO vão no instalador: o app cria na 1ª execução, então
 ; reinstalar/atualizar/desinstalar nunca apaga os dados do usuário.
 
@@ -20,6 +20,7 @@ PrivilegesRequired=lowest
 DisableDirPage=no
 DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\Inventariar.exe
+SetupIconFile=..\inventariar\icone.ico
 OutputDir=Output
 OutputBaseFilename=Inventariar-Setup
 Compression=lzma2

@@ -34,7 +34,7 @@ jobs:
           fi
 
       - name: Gerar .exe
-        run: pyinstaller --noconsole --clean --noconfirm --name Inventariar inventariar/main.py
+        run: pyinstaller --noconsole --clean --noconfirm --name Inventariar --icon inventariar/icone.ico --add-data "inventariar/icone.ico;." inventariar/main.py
 
       - name: Gerar instalador
         run: |

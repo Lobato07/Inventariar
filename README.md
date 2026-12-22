@@ -1,3 +1,5 @@
+<img src="docs/imagens/icone.svg" alt="" width="72">
+
 # Inventariar
 
 **Orçamentos prontos em poucos cliques, direto do seu computador.**

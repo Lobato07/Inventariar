@@ -13,7 +13,7 @@ App desktop (Windows) para criar orçamentos de forma simples. Público: qualque
 ## Stack
 
 - **Python 3.12** + **Tkinter** (stdlib, sem dependência de GUI externa).
-- **fpdf2** para gerar o PDF (única dependência de runtime).
+- **fpdf2** para gerar o PDF (única dependência de runtime; o Pillow, que vem com ele, mostra o ícone na tela).
 - **PyInstaller** para empacotar em `.exe` (onedir).
 - **Inno Setup** para o instalador: usuário escolhe a pasta de instalação, cria atalho na área de trabalho.
 
@@ -72,6 +72,10 @@ inventariar/
   pdf.py         # geração do PDF
   atualizacao.py # verifica/baixa atualização (GitHub Releases)
   versao.py      # VERSAO, fonte única da versão
+  icone.ico      # gerado de docs/imagens/icone.svg
+docs/
+  index.html     # página de divulgação (GitHub Pages)
+  imagens/       # ícone original e telas usadas na página e no README
 tests/
   test_main.py
   test_orcamento.py
@@ -88,7 +92,7 @@ installer/
 pip install fpdf2 pyinstaller pytest
 python -m pytest
 python inventariar/main.py
-pyinstaller --noconsole --clean --noconfirm --name Inventariar inventariar/main.py   # gera dist/Inventariar/
+pyinstaller --noconsole --clean --noconfirm --name Inventariar --icon inventariar/icone.ico --add-data "inventariar/icone.ico;." inventariar/main.py   # gera dist/Inventariar/
 "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" installer\inventariar.iss   # gera installer\Output\Inventariar-Setup.exe
 ```
 
@@ -150,6 +154,17 @@ Desenho e plano: `docs/superpowers/specs/2026-12-22-orcamento-flexivel-design.md
 - **Duplicar**: se algum preço for diferente do cadastro, mostra a lista e pergunta se usa os preços do cadastro (vale para todos os listados). Abrir nunca muda preços.
 - **Abrir pasta dos PDFs** na aba Orçamentos salvos.
 - **PDF**: coluna "Desc. %" só se algum item tiver desconto; "Subtotal" e "Desconto geral" só se houver desconto geral.
+
+## Versão 1.3.0 (22/12/2026)
+
+Desenho: `docs/superpowers/specs/2026-12-22-cara-nova-e-pagina-design.md`. Onde divergir das decisões acima, vale o que está aqui.
+
+- **Identidade "Talão"**: azul caneta `#1b3a9c`, amarelo via `#ffd23f`, seleção `#fff1b8`; nome Inventariar mantido.
+- **Ícone** na janela, no `.exe`, no instalador e nos atalhos, e com o nome à esquerda das abas. Original em `docs/imagens/icone.svg`; ao mudar, gerar de novo o `inventariar/icone.ico` (16 a 256 px).
+- **Faixa amarela** de ponta a ponta no rodapé do orçamento, com o total em azul.
+- "Adicionar" e "Item avulso..." lado a lado.
+- **Página de divulgação** em `docs/index.html`: um arquivo só, sem dependências, com um talão de demonstração. O cálculo dela segue as regras do app; mudar um exige mudar o outro.
+- README e página dizem "em fase de testes, gratuito neste período"; não prometer gratuidade permanente.
 
 ## Convenções
 

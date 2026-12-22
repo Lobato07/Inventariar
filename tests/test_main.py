@@ -214,6 +214,16 @@ def test_abrir_pasta_dos_pdfs(app, monkeypatch):
     assert abertas == [main.ORCAMENTOS] and main.ORCAMENTOS.is_dir()
 
 
+def test_tab_segue_a_ordem_da_tela(app):
+    adicionar(app, "P001")
+    ordem, campo = [], app.abas
+    while campo is not app.campo_desc_geral and len(ordem) < 20:
+        ordem.append(campo)
+        campo = campo.tk_focusNext()
+    posicoes = [ordem.index(c) for c in (app.campo_usuario, app.campo_busca, *app.campos_linha, app.botao_remover)]
+    assert posicoes == sorted(posicoes)
+
+
 def test_janela_de_item(app):
     app.novo_cadastro()
     janela = janela_aberta(app)
