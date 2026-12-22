@@ -163,7 +163,7 @@ Desenho: `docs/superpowers/specs/2026-12-22-cara-nova-e-pagina-design.md`. Onde 
 - **Ícone** na janela, no `.exe`, no instalador e nos atalhos, e com o nome à esquerda das abas. Original em `docs/imagens/icone.svg`; ao mudar, gerar de novo o `inventariar/icone.ico` (16 a 256 px).
 - **Faixa amarela** de ponta a ponta no rodapé do orçamento, com o total em azul.
 - "Adicionar" e "Item avulso..." lado a lado.
-- **Página de divulgação** em `docs/index.html`: um arquivo só, sem dependências, com um talão de demonstração. O cálculo dela segue as regras do app; mudar um exige mudar o outro.
+- **Página de divulgação** em `docs/index.html`, no ar em https://lobato07.github.io/Inventariar/ (GitHub Pages, `main` + `/docs`; todo push na `main` a atualiza): um arquivo só, sem dependências, com um talão de demonstração. O cálculo dela segue as regras do app; mudar um exige mudar o outro.
 - README e página dizem "em fase de testes, gratuito neste período"; não prometer gratuidade permanente.
 
 ## Convenções

@@ -10,6 +10,8 @@ Escolha os itens, ajuste preço e desconto, e gere um PDF com o nome da sua empr
 
 ### [⬇ Baixar o Inventariar para Windows](https://github.com/Lobato07/Inventariar/releases/latest/download/Inventariar-Setup.exe)
 
+[Conheça a página do Inventariar](https://lobato07.github.io/Inventariar/) e experimente um orçamento de demonstração.
+
 ![Tela de orçamento do Inventariar, com a lista de itens à esquerda e o orçamento à direita](docs/imagens/orcamento.png)
 
 ## Para quem é
