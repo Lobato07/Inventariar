@@ -15,7 +15,9 @@ from orcamento import (ErroCampo, buscar, carregar_itens, excluir_item, formatar
                        gravar_item, ler_decimal, ler_preco, subtotal_linha, texto_preco, totais, validar_avulso,
                        validar_item)
 import atualizacao
+import clientes
 import salvos
+from clientes import chave
 from pdf import gerar_pdf
 from versao import VERSAO
 
@@ -23,6 +25,7 @@ from versao import VERSAO
 PASTA = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
 ITENS = PASTA / "itens.txt"
 CONFIG = PASTA / "config.txt"
+CLIENTES = PASTA / "clientes"
 ORCAMENTOS = PASTA / "orcamentos"
 SALVOS = ORCAMENTOS / "salvos"
 TITULO = "Inventariar"
@@ -33,6 +36,7 @@ BORDA, CABECALHO, SELECAO = "#c9d1e6", "#e9edf8", "#fff1b8"
 TEXTO, TEXTO_SUAVE, DESATIVADO, ERRO = "#16203a", "#4a5573", "#8590ab", "#b3261e"
 FAIXA, FAIXA_SUAVE = "#ffd23f", "#3d3a1c"  # rodapé com o total
 FONTE = "Segoe UI"
+TODOS = "Todos"
 
 
 def ler_usuario():
@@ -64,6 +68,7 @@ def aplicar_estilo(root):
                 selectbackground=DESTAQUE, selectforeground=PAINEL)
     e.configure("Suave.TLabel", foreground=TEXTO_SUAVE, font=(FONTE, 9))
     e.configure("Erro.TLabel", foreground=ERRO, font=(FONTE, 9))
+    e.configure("Aviso.TLabel", foreground=DESTAQUE, font=(FONTE, 9, "bold"))
     e.configure("Negrito.TLabel", font=(FONTE, 10, "bold"))
     e.configure("Marca.TLabel", background=PAINEL, foreground=DESTAQUE, font=(FONTE, 12, "bold"))
     e.configure("Faixa.TFrame", background=FAIXA)
@@ -75,6 +80,14 @@ def aplicar_estilo(root):
     e.configure("TEntry", fieldbackground=PAINEL, padding=px(5), insertcolor=TEXTO)
     e.map("TEntry", bordercolor=[("focus", DESTAQUE)], lightcolor=[("focus", DESTAQUE)],
           fieldbackground=[("disabled", CABECALHO)], foreground=[("disabled", TEXTO_SUAVE)])
+    e.configure("TCombobox", fieldbackground=PAINEL, background=PAINEL, padding=px(5), arrowcolor=TEXTO_SUAVE,
+                arrowsize=px(14), insertcolor=TEXTO)
+    e.map("TCombobox", bordercolor=[("focus", DESTAQUE)], lightcolor=[("focus", DESTAQUE)],
+          fieldbackground=[("readonly", PAINEL)], foreground=[("readonly", TEXTO)], background=[("active", SELECAO)])
+    for opcao, valor in (("background", PAINEL), ("foreground", TEXTO), ("selectBackground", SELECAO),
+                         ("selectForeground", TEXTO), ("font", (FONTE, 10))):
+        root.option_add(f"*TCombobox*Listbox.{opcao}", valor)
+    root.unbind_class("TCombobox", "<MouseWheel>")  # rolar a página com o mouse em cima trocaria o cliente
     e.configure("TButton", background=PAINEL, padding=(px(12), px(6)), relief="solid", borderwidth=1)
     e.map("TButton", background=[("disabled", FUNDO), ("active", SELECAO)],
           foreground=[("disabled", DESATIVADO)], bordercolor=[("focus", DESTAQUE)])
@@ -116,16 +129,30 @@ def criar_tabela(pai, px, colunas, estilo="Treeview", **opcoes):
     return quadro, tabela
 
 
-def criar_campo(pai, rotulo, var, largura=20, faixa=False):
-    """Rótulo, campo e espaço para o erro, um embaixo do outro. Retorna (quadro, campo, erro)."""
+def criar_campo(pai, rotulo, var, largura=20, faixa=False, opcoes=None):
+    """Rótulo, campo e espaço para o erro, um embaixo do outro. Retorna (quadro, campo, erro).
+
+    Com opcoes(), que devolve os nomes da lista, o campo ganha uma lista para escolher.
+    """
     sufixo = "Faixa" if faixa else ""
     quadro = ttk.Frame(pai, style="Faixa.TFrame" if faixa else "TFrame")
     ttk.Label(quadro, text=rotulo, style=f"Suave{sufixo}.TLabel").pack(anchor="w")
-    campo = ttk.Entry(quadro, textvariable=var, width=largura, font=(FONTE, 10))
+    if opcoes:
+        campo = ttk.Combobox(quadro, textvariable=var, width=largura, font=(FONTE, 10),
+                             postcommand=lambda: campo.configure(values=opcoes()))
+        campo.bind("<<ComboboxSelected>>", lambda _: campo.selection_clear())
+    else:
+        campo = ttk.Entry(quadro, textvariable=var, width=largura, font=(FONTE, 10))
     campo.pack(fill="x")
     erro = ttk.Label(quadro, style=f"Erro{sufixo}.TLabel")
     erro.pack(anchor="w")
     return quadro, campo, erro
+
+
+def sugerir(nomes, texto):
+    """Os nomes que contêm o texto; todos, se ele já é um dos nomes ou se nenhum o contém."""
+    achados = [n for n in nomes if chave(texto) in chave(n)]
+    return achados if achados and chave(texto) not in map(chave, nomes) else list(nomes)
 
 
 def focar(campo):
@@ -141,13 +168,13 @@ def marcar(tabela, iid):
 
 
 class JanelaItem(tk.Toplevel):
-    """Pede os dados de um item. campos: (nome, rótulo, texto inicial).
+    """Pede os dados de um item ou cliente. campos: (nome, rótulo, texto inicial).
 
-    confirmar(*textos) devolve o Item, e o ErroCampo dela aparece junto ao campo.
-    depois(Item) roda com a janela já fechada.
+    confirmar(*textos) devolve o que foi salvo, e o ErroCampo dela aparece junto ao campo.
+    depois(salvo) roda com a janela já fechada. ao_lado: campos na mesma linha do anterior.
     """
 
-    def __init__(self, app, titulo, botao, campos, confirmar, depois):
+    def __init__(self, app, titulo, botao, campos, confirmar, depois, ao_lado=()):
         super().__init__(app.root, bg=FUNDO, padx=app.px(18), pady=app.px(14))
         self.withdraw()
         self.confirmar, self.depois = confirmar, depois
@@ -156,9 +183,12 @@ class JanelaItem(tk.Toplevel):
         self.transient(app.root)
         self.campos = {}  # nome do campo: (variável, campo, erro)
         for nome, rotulo, texto in campos:
+            if nome not in ao_lado:
+                linha = ttk.Frame(self)
+                linha.pack(fill="x")
             var = tk.StringVar(self, value=texto)
-            quadro, campo, erro = criar_campo(self, rotulo, var, largura=44)
-            quadro.pack(fill="x")
+            quadro, campo, erro = criar_campo(linha, rotulo, var, largura=26 if ao_lado else 44)
+            quadro.pack(side="left", fill="x", expand=True, padx=(app.px(10) if nome in ao_lado else 0, 0))
             self.campos[nome] = (var, campo, erro)
         botoes = ttk.Frame(self)
         botoes.pack(fill="x", pady=(app.px(6), 0))
@@ -185,15 +215,15 @@ class JanelaItem(tk.Toplevel):
         for _, _, erro in self.campos.values():
             erro.config(text="")
         try:
-            item = self.confirmar(*(var.get() for var, _, _ in self.campos.values()))
+            salvo = self.confirmar(*(var.get() for var, _, _ in self.campos.values()))
         except ErroCampo as e:
             _, campo, erro = self.campos[e.campo]
             erro.config(text=str(e))
             return focar(campo)
         except (OSError, ValueError) as e:
-            return messagebox.showerror(TITULO, f"Não foi possível salvar o item:\n{e}", parent=self)
+            return messagebox.showerror(TITULO, f"Não foi possível salvar:\n{e}", parent=self)
         self.destroy()
-        self.depois(item)
+        self.depois(salvo)
 
 
 class App:
@@ -206,6 +236,9 @@ class App:
         self.caminho = None     # arquivo do orçamento aberto (None: ainda não salvo)
         self.salvo = None       # estado() no último salvamento
         self.salvos, self.salvos_visiveis = [], []
+        self.clientes = {}      # {id: Cliente}
+        self.id_cliente = ""    # cliente cadastrado que está na tela (vazio: nome sem cadastro)
+        self.opcoes_sub = [TODOS]
 
         self.abas = ttk.Notebook(root)
         self.abas.pack(fill="both", expand=True)
@@ -214,7 +247,7 @@ class App:
         ttk.Label(self.abas, image=self.logo, text=f" {TITULO}", compound="left", style="Marca.TLabel").place(
             x=self.px(14), y=self.px(7))
         for titulo, montar in (("Orçamento", self.montar_orcamento), ("Orçamentos salvos", self.montar_salvos),
-                               ("Itens", self.montar_itens)):
+                               ("Clientes", self.montar_clientes), ("Itens", self.montar_itens)):
             aba = ttk.Frame(self.abas, padding=self.px(14))
             self.abas.add(aba, text=titulo)
             montar(aba)
@@ -225,7 +258,7 @@ class App:
             self.erro(f"Não foi possível abrir {CONFIG}:\n{e}\n\n"
                       "Instale o Inventariar numa pasta onde você possa salvar arquivos (ex.: Documentos).")
         self.recarregar()
-        self.listar_salvos()
+        self.recarregar_clientes()
         self.redesenhar()
         root.protocol("WM_DELETE_WINDOW", self.fechar)
         self.em_segundo_plano(lambda: atualizacao.verificar(VERSAO), self.oferecer_atualizacao)
@@ -242,17 +275,21 @@ class App:
         rodape.lift()  # Tab passa por ele por último
         topo = ttk.Frame(aba)
         topo.pack(fill="x")
-        self.usuario, self.cliente = tk.StringVar(), tk.StringVar()
+        self.usuario, self.cliente, self.subcliente = tk.StringVar(), tk.StringVar(), tk.StringVar()
         quadro, self.campo_usuario, self.erro_usuario = criar_campo(topo, "Seu nome / empresa", self.usuario)
         quadro.pack(side="left", fill="x", expand=True)
-        quadro, self.campo_cliente, self.erro_cliente = criar_campo(topo, "Cliente", self.cliente)
+        quadro, self.campo_cliente, self.erro_cliente = criar_campo(topo, "Cliente", self.cliente,
+                                                                    opcoes=self.sugerir_clientes)
         quadro.pack(side="left", fill="x", expand=True, padx=px(10))
+        quadro, _, _ = criar_campo(topo, "Subcliente (opcional)", self.subcliente, opcoes=self.sugerir_subclientes)
+        quadro.pack(side="left", fill="x", expand=True, padx=(0, px(10)))
         novo = ttk.Frame(topo)
         novo.pack(side="left", anchor="n")
         ttk.Label(novo, style="Suave.TLabel").pack()  # alinha o botão com os campos
         ttk.Button(novo, text="Novo orçamento", command=self.novo).pack()
         self.usuario.trace_add("write", lambda *_: self.erro_usuario.config(text=""))
         self.cliente.trace_add("write", lambda *_: self.ao_mudar_cliente())
+        self.subcliente.trace_add("write", lambda *_: self.atualizar_situacao())
 
         self.desc_geral = tk.StringVar(value="0")
         quadro, self.campo_desc_geral, self.erro_desc_geral = criar_campo(
@@ -320,13 +357,18 @@ class App:
         self.tabela.bind("<<TreeviewSelect>>", lambda _: self.carregar_linha())
         self.tabela.bind("<Delete>", lambda _: self.remover())
 
-    def montar_barra(self, aba, rotulo, var, botoes):
-        """Busca à esquerda e botões à direita. Retorna os botões que dependem de uma linha selecionada."""
+    def montar_barra(self, aba, buscas, botoes):
+        """Buscas (rótulo, variável, opcoes) à esquerda e botões à direita.
+
+        Retorna (campos de busca, botões que dependem de uma linha selecionada).
+        """
         barra = ttk.Frame(aba)
         barra.pack(fill="x")
-        quadro, _, _ = criar_campo(barra, rotulo, var, largura=30)
-        quadro.pack(side="left", fill="x", expand=True)
-        dependentes = []
+        campos, dependentes = [], []
+        for rotulo, var, opcoes in buscas:
+            quadro, campo, _ = criar_campo(barra, rotulo, var, opcoes=opcoes)
+            quadro.pack(side="left", fill="x", expand=True, padx=(self.px(10) if campos else 0, 0))
+            campos.append(campo)
         for texto, comando, estilo, depende in botoes:
             coluna = ttk.Frame(barra)
             coluna.pack(side="left", anchor="n", padx=(self.px(8), 0))
@@ -335,15 +377,22 @@ class App:
             botao.pack()
             if depende:
                 dependentes.append(botao)
-        return dependentes
+        return campos, dependentes
 
     def montar_salvos(self, aba):
-        self.busca_salvos = tk.StringVar()
-        self.busca_salvos.trace_add("write", lambda *_: self.filtrar_salvos())
-        self.botoes_salvos = self.montar_barra(aba, "Buscar por cliente", self.busca_salvos, (
+        self.busca_salvos, self.sub_salvos = tk.StringVar(), tk.StringVar(value=TODOS)
+        for var in (self.busca_salvos, self.sub_salvos):
+            var.trace_add("write", lambda *_: self.filtrar_salvos())
+        (self.campo_filtro_cliente, campo_sub), self.botoes_salvos = self.montar_barra(aba, (
+            ("Cliente (escolha ou digite)", self.busca_salvos,
+             lambda: [TODOS, *sugerir(self.nomes_salvos(), self.busca_salvos.get())]),
+            ("Subcliente", self.sub_salvos, lambda: self.opcoes_sub)), (
             ("Excluir", self.excluir_salvo, "TButton", True),
             ("Duplicar", lambda: self.abrir_salvo(duplicar=True), "TButton", True),
             ("Abrir", self.abrir_salvo, "Principal.TButton", True)))
+        self.campo_filtro_cliente.bind("<<ComboboxSelected>>", lambda _: self.busca_salvos.get() == TODOS
+                                       and self.busca_salvos.set(""), add=True)
+        campo_sub.state(["readonly"])
         rodape = ttk.Frame(aba)
         rodape.pack(side="bottom", fill="x", pady=(self.px(8), 0))
         ttk.Button(rodape, text="Abrir pasta dos PDFs", command=self.abrir_pasta).pack(side="right")
@@ -359,10 +408,30 @@ class App:
                                 lambda e: self.tabela_salvos.identify_row(e.y) and self.abrir_salvo())
         self.tabela_salvos.bind("<Return>", lambda _: self.abrir_salvo())
 
+    def montar_clientes(self, aba):
+        self.busca_clientes = tk.StringVar()
+        self.busca_clientes.trace_add("write", lambda *_: self.filtrar_clientes())
+        _, self.botoes_clientes = self.montar_barra(aba, (
+            ("Buscar por nome, subcliente ou telefone", self.busca_clientes, None),), (
+            ("Excluir", self.excluir_cliente, "TButton", True),
+            ("Editar", self.editar_cliente, "TButton", True),
+            ("Novo cliente", self.novo_cliente, "Principal.TButton", False)))
+        self.aviso_clientes = ttk.Label(aba, style="Suave.TLabel")
+        self.aviso_clientes.pack(side="bottom", anchor="w", pady=(self.px(8), 0))
+        quadro, self.tabela_clientes = criar_tabela(aba, self.px, {
+            "nome": ("Nome", 280, "w"), "subclientes": ("Subclientes", 260, "w"),
+            "telefone": ("Telefone", 150, "e"), "aniversario": ("Aniversário", 100, "e")})
+        quadro.pack(fill="both", expand=True)
+        self.tabela_clientes.bind("<<TreeviewSelect>>",
+                                  lambda _: self.habilitar(self.botoes_clientes, self.tabela_clientes.selection()))
+        self.tabela_clientes.bind("<Double-Button-1>",
+                                  lambda e: self.tabela_clientes.identify_row(e.y) and self.editar_cliente())
+        self.tabela_clientes.bind("<Return>", lambda _: self.editar_cliente())
+
     def montar_itens(self, aba):
         self.busca_itens = tk.StringVar()
         self.busca_itens.trace_add("write", lambda *_: self.filtrar_cadastro())
-        self.botoes_itens = self.montar_barra(aba, "Buscar por código ou nome", self.busca_itens, (
+        _, self.botoes_itens = self.montar_barra(aba, (("Buscar por código ou nome", self.busca_itens, None),), (
             ("Excluir", self.excluir_cadastro, "TButton", True),
             ("Editar", self.editar_cadastro, "TButton", True),
             ("Novo item", self.novo_cadastro, "Principal.TButton", False)))
@@ -511,6 +580,89 @@ class App:
             return self.erro(f"Não foi possível excluir o item:\n{e}")
         self.recarregar(avisar=False)
 
+    # clientes
+
+    def recarregar_clientes(self):
+        self.clientes, self.clientes_ilegiveis = clientes.listar(CLIENTES)
+        na_tela = self.clientes.get(self.id_cliente)
+        if na_tela and na_tela.nome != self.cliente.get().strip():  # renomeado: o orçamento da tela acompanha
+            alterado = self.alterado()
+            self.cliente.set(na_tela.nome)
+            if not alterado:
+                self.salvo = self.estado()
+        self.identificar_cliente()
+        self.filtrar_clientes()
+        self.listar_salvos()
+
+    def filtrar_clientes(self):
+        termo = chave(self.busca_clientes.get())
+        self.tabela_clientes.delete(*self.tabela_clientes.get_children())
+        for c in self.clientes.values():
+            if termo in chave(" | ".join((c.nome, *c.subclientes, c.telefone))):
+                self.tabela_clientes.insert("", "end", iid=c.id, values=(
+                    c.nome, ", ".join(c.subclientes), c.telefone, f"{c.nascimento:%d/%m}" if c.nascimento else ""))
+        self.habilitar(self.botoes_clientes, False)
+        self.avisar_lista(self.aviso_clientes, self.clientes_ilegiveis,
+                          "" if self.tabela_clientes.get_children() else "Nenhum cliente encontrado."
+                          if self.clientes else "Nenhum cliente cadastrado ainda. Clique em Novo cliente.")
+
+    def cliente_selecionado(self):
+        sel = self.tabela_clientes.selection()
+        return self.clientes[sel[0]] if sel else None
+
+    def novo_cliente(self):
+        self.janela_cliente("Novo cliente", clientes.Cliente(""))
+
+    def editar_cliente(self):
+        antigo = self.cliente_selecionado()
+        if antigo:
+            self.janela_cliente("Editar cliente", antigo)
+
+    def janela_cliente(self, titulo, c):
+        def confirmar(*textos):
+            return clientes.salvar(CLIENTES, clientes.validar_cliente(*textos, id=c.id))
+
+        def depois(salvo):
+            self.recarregar_clientes()
+            if not self.tabela_clientes.exists(salvo.id):
+                self.busca_clientes.set("")  # a busca atual esconderia o cliente recém-salvo
+            if self.tabela_clientes.exists(salvo.id):
+                marcar(self.tabela_clientes, salvo.id)
+                self.tabela_clientes.focus_set()
+        JanelaItem(self, titulo, "Salvar cliente", (
+            ("nome", "Nome", c.nome), ("telefone", "Telefone", c.telefone),
+            ("nascimento", "Nascimento (dia/mês/ano)", f"{c.nascimento:%d/%m/%Y}" if c.nascimento else ""),
+            ("cpf", "CPF", c.cpf), ("rg", "RG", c.rg), ("cep", "CEP", c.cep), ("endereco", "Endereço", c.endereco),
+            ("subclientes", "Subclientes (separe com vírgula: Clara, Pedro)", ", ".join(c.subclientes))),
+            confirmar, depois, ao_lado=("nascimento", "rg", "endereco"))
+
+    def excluir_cliente(self):
+        c = self.cliente_selecionado()
+        if not c or not messagebox.askyesno(
+                TITULO, f"Excluir {c.nome} do cadastro de clientes?\n\n"
+                        "Os orçamentos já salvos não são apagados.", icon="warning", parent=self.root):
+            return
+        try:
+            clientes.excluir(CLIENTES, c.id)
+        except OSError as e:
+            return self.erro(f"Não foi possível excluir o cliente:\n{e}")
+        self.recarregar_clientes()
+
+    def identificar_cliente(self):
+        """Liga o nome digitado ao cadastro e avisa se é o mês do aniversário. Retorna o Cliente ou None."""
+        nome = chave(self.cliente.get())
+        c = next((c for c in self.clientes.values() if chave(c.nome) == nome), None)
+        self.id_cliente = c.id if c else ""
+        self.erro_cliente.config(style="Aviso.TLabel", text=f"{c.nome.split()[0]} faz aniversário este mês "
+                                 f"(dia {c.nascimento.day})" if c and c.faz_aniversario() else "")
+        return c
+
+    def sugerir_clientes(self):
+        return sugerir([c.nome for c in self.clientes.values()], self.cliente.get())
+
+    def sugerir_subclientes(self):
+        return list(self.clientes[self.id_cliente].subclientes) if self.id_cliente else []
+
     # orçamento na tela
 
     def adicionar(self):
@@ -600,7 +752,9 @@ class App:
         self.atualizar_totais()
 
     def ao_mudar_cliente(self):
-        self.erro_cliente.config(text="")
+        antes, c = self.id_cliente, self.identificar_cliente()
+        if self.id_cliente != antes and self.subcliente.get() not in (c.subclientes if c else ()):
+            self.subcliente.set("")  # era do cliente anterior
         self.atualizar_situacao()
 
     def desconto_geral(self):
@@ -625,7 +779,8 @@ class App:
     # salvar, abrir e gerar PDF
 
     def estado(self):
-        return self.cliente.get().strip(), self.desc_geral.get().strip(), tuple(map(tuple, self.linhas))
+        return (self.cliente.get().strip(), self.subcliente.get().strip(), self.desc_geral.get().strip(),
+                tuple(map(tuple, self.linhas)))
 
     def alterado(self):
         return bool(self.linhas) and self.estado() != self.salvo
@@ -646,7 +801,7 @@ class App:
         """Confere a tela e mostra os erros junto aos campos. True se puder salvar."""
         problemas = []
         if not self.cliente.get().strip():
-            self.erro_cliente.config(text="Preencha o nome do cliente.")
+            self.erro_cliente.config(style="Erro.TLabel", text="Preencha o nome do cliente.")
             problemas.append(self.campo_cliente)
         if not self.linhas:
             self.erro_busca.config(text="Adicione pelo menos um item.")
@@ -665,7 +820,8 @@ class App:
             return False
         try:
             self.caminho = salvos.salvar(SALVOS, self.cliente.get().strip(), self.linhas, self.desconto_geral(),
-                                         self.caminho)
+                                         self.caminho, id_cliente=self.id_cliente,
+                                         subcliente=self.subcliente.get().strip())
         except OSError as e:
             self.erro(f"Não foi possível salvar o orçamento:\n{e}")
             return False
@@ -685,7 +841,8 @@ class App:
         self.salvar()  # se falhar, já avisou; o PDF sai mesmo assim
         try:
             salvar_usuario(usuario)
-            caminho = gerar_pdf(ORCAMENTOS, usuario, self.cliente.get().strip(), self.linhas, self.desconto_geral())
+            caminho = gerar_pdf(ORCAMENTOS, usuario, self.cliente.get().strip(), self.linhas, self.desconto_geral(),
+                                subcliente=self.subcliente.get().strip())
         except OSError as e:
             return self.erro(f"Não foi possível salvar o PDF:\n{e}")
         try:
@@ -693,11 +850,12 @@ class App:
         except OSError as e:
             self.erro(f"O PDF foi salvo, mas não foi possível abri-lo:\n{caminho}\n\n{e}")
 
-    def mostrar(self, cliente="", desconto_geral=Decimal(0), linhas=(), caminho=None):
+    def mostrar(self, cliente="", desconto_geral=Decimal(0), linhas=(), caminho=None, subcliente=""):
         """Troca o orçamento da tela. Com caminho, ele conta como salvo."""
         self.linhas = list(linhas)
         self.caminho = caminho
         self.cliente.set(cliente)
+        self.subcliente.set(subcliente)
         self.desc_geral.set(formatar_numero(desconto_geral))
         self.busca.set("")
         self.salvo = self.estado() if caminho else None
@@ -715,23 +873,49 @@ class App:
 
     def listar_salvos(self):
         self.salvos, self.ilegiveis = salvos.listar(SALVOS)
+        for o in self.salvos:
+            self.atualizar_nome(o)
         self.filtrar_salvos()
 
+    def atualizar_nome(self, o):
+        """O orçamento ligado a um cliente mostra o nome que está no cadastro."""
+        if o.id_cliente in self.clientes:
+            o.cliente = self.clientes[o.id_cliente].nome
+
+    def nomes_salvos(self):
+        """Clientes do cadastro e os que só aparecem em orçamentos, sem repetir, em ordem alfabética."""
+        nomes = {chave(n): n for n in [o.cliente for o in self.salvos] + [c.nome for c in self.clientes.values()]}
+        return [nomes[k] for k in sorted(nomes)]
+
     def filtrar_salvos(self):
-        termo = self.busca_salvos.get().strip().lower()
-        self.salvos_visiveis = [o for o in self.salvos if termo in o.cliente.lower()]
+        """Nome completo de um cliente mostra só os dele; parte do nome mostra todos os que a contêm."""
+        termo = chave(self.busca_salvos.get())
+        exato = termo in map(chave, self.nomes_salvos())
+        do_cliente = [o for o in self.salvos
+                      if (termo == chave(o.cliente) if exato else termo in chave(o.cliente))]
+        subs = [s for c in self.clientes.values() if chave(c.nome) == termo for s in c.subclientes]
+        subs = {chave(s): s for s in [o.subcliente for o in do_cliente if o.subcliente] + subs}
+        self.opcoes_sub = [TODOS, *(subs[k] for k in sorted(subs))]
+        sub = self.sub_salvos.get()
+        if sub not in self.opcoes_sub:
+            return self.sub_salvos.set(TODOS)  # o trace filtra de novo
+        self.salvos_visiveis = [o for o in do_cliente if sub == TODOS or chave(o.subcliente) == chave(sub)]
         self.tabela_salvos.delete(*self.tabela_salvos.get_children())
         for n, o in enumerate(self.salvos_visiveis):
             self.tabela_salvos.insert("", "end", iid=str(n), values=(
-                o.cliente, f"{o.alterado_em:%d/%m/%Y %H:%M}", len(o.linhas), formatar_brl(o.total)))
+                o.titulo, f"{o.alterado_em:%d/%m/%Y %H:%M}", len(o.linhas), formatar_brl(o.total)))
         self.habilitar(self.botoes_salvos, False)
-        if self.ilegiveis:
-            self.aviso_salvos.config(style="Erro.TLabel", text="Não foi possível ler (os arquivos foram mantidos): "
-                                     + ", ".join(self.ilegiveis[:3]) + ("…" if len(self.ilegiveis) > 3 else ""))
+        self.avisar_lista(self.aviso_salvos, self.ilegiveis, "" if self.salvos_visiveis
+                          else "Nenhum orçamento deste cliente." if self.salvos
+                          else "Nenhum orçamento salvo ainda. Monte um na aba Orçamento e clique em Salvar.")
+
+    @staticmethod
+    def avisar_lista(aviso, ilegiveis, texto):
+        if ilegiveis:
+            aviso.config(style="Erro.TLabel", text="Não foi possível ler (os arquivos foram mantidos): "
+                         + ", ".join(ilegiveis[:3]) + ("…" if len(ilegiveis) > 3 else ""))
         else:
-            self.aviso_salvos.config(style="Suave.TLabel", text="" if self.salvos_visiveis
-                                     else "Nenhum orçamento deste cliente." if self.salvos
-                                     else "Nenhum orçamento salvo ainda. Monte um na aba Orçamento e clique em Salvar.")
+            aviso.config(style="Suave.TLabel", text=texto)
 
     def salvo_selecionado(self):
         sel = self.tabela_salvos.selection()
@@ -746,10 +930,11 @@ class App:
         except (OSError, ValueError) as e:
             self.listar_salvos()
             return self.erro(f"Não foi possível abrir o orçamento:\n{e}")
+        self.atualizar_nome(o)
         if duplicar:
             self.mostrar("", o.desconto_geral, self.precos_do_cadastro(o.linhas))
         else:
-            self.mostrar(o.cliente, o.desconto_geral, o.linhas, o.caminho)
+            self.mostrar(o.cliente, o.desconto_geral, o.linhas, o.caminho, o.subcliente)
 
     def precos_do_cadastro(self, linhas):
         """Linhas da cópia, com os preços do cadastro se algum for diferente e o usuário quiser."""
@@ -776,7 +961,7 @@ class App:
     def excluir_salvo(self):
         o = self.salvo_selecionado()
         if not o or not messagebox.askyesno(
-                TITULO, f"Excluir o orçamento de {o.cliente} ({formatar_brl(o.total)})?\n\n"
+                TITULO, f"Excluir o orçamento de {o.titulo} ({formatar_brl(o.total)})?\n\n"
                         "Os PDFs já gerados não são apagados.", icon="warning", parent=self.root):
             return
         try:

@@ -1,3 +1,4 @@
+import json
 import sys
 from datetime import datetime
 from decimal import Decimal as D
@@ -17,6 +18,17 @@ def test_salvar_e_abrir_sem_perder_precisao(tmp_path):
     c = salvos.salvar(tmp_path / "salvos", "José", LINHAS, D("2.5"), agora=AGORA)
     o = salvos.abrir(c)
     assert (o.caminho, o.cliente, o.alterado_em, o.desconto_geral, o.linhas) == (c, "José", AGORA, D("2.5"), LINHAS)
+
+
+def test_cliente_ligado_e_arquivo_de_versao_anterior(tmp_path):
+    c = salvos.salvar(tmp_path, "Alice", LINHAS, D(0), agora=AGORA, id_cliente="x1", subcliente="Clara")
+    o = salvos.abrir(c)
+    assert (o.id_cliente, o.subcliente, o.titulo) == ("x1", "Clara", "Alice › Clara")
+    dados = json.loads(c.read_text(encoding="utf-8"))
+    del dados["id_cliente"], dados["subcliente"]  # como a 1.3.0 gravava
+    c.write_text(json.dumps(dados), encoding="utf-8")
+    o = salvos.abrir(c)
+    assert (o.id_cliente, o.subcliente, o.titulo) == ("", "", "Alice")
 
 
 def test_nao_sobrescreve_outro_mas_atualiza_o_mesmo(tmp_path):

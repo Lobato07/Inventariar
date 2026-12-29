@@ -17,13 +17,20 @@ class Orcamento:
     alterado_em: datetime
     desconto_geral: Decimal
     linhas: list  # [Item, qtd, desconto %]
+    id_cliente: str = ""  # vazio: cliente sem cadastro
+    subcliente: str = ""
+
+    @property
+    def titulo(self):
+        return f"{self.cliente} › {self.subcliente}" if self.subcliente else self.cliente
 
     @property
     def total(self):
         return totais([(i.preco, q, d) for i, q, d in self.linhas], self.desconto_geral)[2]
 
 
-def salvar(pasta, cliente, linhas, desconto_geral, caminho=None, agora=None):
+def salvar(pasta, cliente, linhas, desconto_geral, caminho=None, agora=None,
+           id_cliente="", subcliente=""):
     """Cria um orçamento salvo ou, com caminho, atualiza o existente. Retorna o caminho."""
     agora = agora or datetime.now()
     pasta = Path(pasta)
@@ -36,6 +43,8 @@ def salvar(pasta, cliente, linhas, desconto_geral, caminho=None, agora=None):
     dados = {
         "formato": FORMATO,
         "cliente": cliente,
+        "id_cliente": id_cliente,
+        "subcliente": subcliente,
         "alterado_em": agora.isoformat(timespec="seconds"),
         "desconto_geral": str(desconto_geral),
         "linhas": [{"codigo": i.codigo, "nome": i.nome, "preco": str(i.preco),
@@ -57,7 +66,9 @@ def abrir(caminho):
             alterado_em=datetime.fromisoformat(dados["alterado_em"]).replace(tzinfo=None),
             desconto_geral=ler_decimal(dados["desconto_geral"]),
             linhas=[[Item(str(l["codigo"]), str(l["nome"]), ler_decimal(l["preco"])),
-                     ler_decimal(l["qtd"]), ler_decimal(l["desconto"])] for l in dados["linhas"]])
+                     ler_decimal(l["qtd"]), ler_decimal(l["desconto"])] for l in dados["linhas"]],
+            id_cliente=str(dados.get("id_cliente", "")),  # os dois não existem em arquivos até a 1.3.0
+            subcliente=str(dados.get("subcliente", "")))
         o.total  # valida as faixas de quantidade e desconto
     except (KeyError, TypeError, AttributeError) as e:
         raise ValueError(f"arquivo inválido: {e}") from None

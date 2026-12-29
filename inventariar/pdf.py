@@ -42,7 +42,7 @@ def montar_resumo(linhas, desconto_geral):
     return resumo if desconto_geral else resumo[-1:]
 
 
-def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None):
+def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None, subcliente=""):
     """linhas: (Item, qtd, desconto %). Retorna o caminho do PDF criado."""
     agora = agora or datetime.now()
     colunas, *corpo = montar_tabela(linhas)
@@ -58,6 +58,8 @@ def gerar_pdf(pasta, usuario, cliente, linhas, desconto_geral, agora=None):
     pdf.cell(0, 10, usuario, new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Arial", "", 11)
     pdf.cell(0, 7, f"Orçamento para: {cliente}", new_x="LMARGIN", new_y="NEXT")
+    if subcliente:
+        pdf.cell(0, 7, f"Referente a: {subcliente}", new_x="LMARGIN", new_y="NEXT")
     pdf.cell(0, 7, f"Data: {agora:%d/%m/%Y}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(5)
 

@@ -10,4 +10,5 @@ installer/Output/
 # dados gerados ao rodar em desenvolvimento
 inventariar/itens.txt
 inventariar/config.txt
+inventariar/clientes/
 inventariar/orcamentos/

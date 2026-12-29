@@ -24,6 +24,7 @@ Para quem vende produtos ou serviços e precisa responder rápido a "quanto fica
 - **Do jeito que você negociou.** Mude o preço só para aquele cliente, dê desconto por item ou no total e inclua serviços avulsos sem mexer no seu cadastro.
 - **PDF pronto para enviar.** Sai com sua empresa, o cliente, a data, os itens e o total. O desconto só aparece quando existe.
 - **Histórico à mão.** Seus orçamentos ficam salvos para abrir, alterar ou duplicar quando outro cliente pedir algo parecido.
+- **Clientes organizados.** Cadastre clientes e, dentro de cada um, para quem é o serviço (filhos, por exemplo). Depois, filtre os orçamentos por cliente. No mês do aniversário, o app avisa.
 - **Preços sob controle.** Ao duplicar um orçamento antigo, o app avisa se algum preço mudou no cadastro e pergunta qual usar.
 - **Seus dados são seus.** Itens, clientes e orçamentos ficam no seu computador. O app funciona sem internet e só a usa para verificar atualizações.
 

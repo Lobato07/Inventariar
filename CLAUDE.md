@@ -42,11 +42,12 @@ S001;Mão de obra (hora);80,00
   Inventariar.exe
   itens.txt          # itens do usuário (editável)
   config.txt         # nome do usuário/empresa que vai no PDF
+  clientes/          # cadastro de clientes (um JSON por cliente)
   orcamentos/        # PDFs gerados
     salvos/          # orçamentos salvos (JSON)
 ```
 
-O instalador **não** contém `itens.txt` nem `config.txt` (o app cria na 1ª execução), então reinstalar, atualizar ou desinstalar nunca apaga os dados do usuário.
+O instalador **não** contém `itens.txt`, `config.txt` nem `clientes/` (o app cria quando precisa), então reinstalar, atualizar ou desinstalar nunca apaga os dados do usuário.
 
 ## Regras de cálculo
 
@@ -69,6 +70,7 @@ inventariar/
   main.py        # GUI Tkinter
   orcamento.py   # leitura e edição do itens.txt + cálculos (sem GUI, testável)
   salvos.py      # orçamentos salvos em JSON (sem GUI)
+  clientes.py    # cadastro de clientes em JSON (sem GUI)
   pdf.py         # geração do PDF
   atualizacao.py # verifica/baixa atualização (GitHub Releases)
   versao.py      # VERSAO, fonte única da versão
@@ -80,6 +82,7 @@ tests/
   test_main.py
   test_orcamento.py
   test_salvos.py
+  test_clientes.py
   test_pdf.py
   test_atualizacao.py
 installer/
@@ -142,7 +145,7 @@ Desenho e plano: `docs/superpowers/specs/2026-12-22-salvos-itens-visual-design.m
 - Gravações usam arquivo temporário + troca (`orcamento.gravar_arquivo`).
 - `tests/test_main.py` usa um único `Tk()` para todos os testes: criar vários falha às vezes no Windows.
 - Descartado: PDF com logo/CNPJ/validade/observações (pessoal demais, varia conforme o cliente).
-- Ideias para depois: clientes salvos e envio por WhatsApp.
+- Ideias para depois: envio por WhatsApp.
 
 ## Versão 1.2.0 (22/12/2026)
 
@@ -165,6 +168,19 @@ Desenho: `docs/superpowers/specs/2026-12-22-cara-nova-e-pagina-design.md`. Onde 
 - "Adicionar" e "Item avulso..." lado a lado.
 - **Página de divulgação** em `docs/index.html`, no ar em https://lobato07.github.io/Inventariar/ (GitHub Pages, `main` + `/docs`; todo push na `main` a atualiza): um arquivo só, sem dependências, com um talão de demonstração. O cálculo dela segue as regras do app; mudar um exige mudar o outro.
 - README e página dizem "em fase de testes, gratuito neste período"; não prometer gratuidade permanente.
+
+## Versão 1.4.0 (29/12/2026)
+
+Desenho e plano: `docs/superpowers/specs/2026-12-29-clientes-design.md` e `docs/superpowers/plans/2026-12-29-clientes.md`. Sugestão de um usuário do app (decoração de festas). Onde divergir das decisões acima, vale o que está aqui.
+
+- **Aba Clientes** (entre Orçamentos salvos e Itens): nome, telefone, nascimento, CPF, RG, CEP, endereço e subclientes. Só o nome é obrigatório, e ele não repete (sem diferenciar maiúsculas e acentos).
+- **Subcliente** é só um nome dentro do cliente (ex.: orçamento da Alice Prado, decoração para a Clara); na ficha, separados por vírgula. Não tem data de nascimento.
+- **No orçamento**, Cliente e Subcliente são campos de escolher ou digitar; nome sem cadastro continua valendo. Trocar de cliente limpa o subcliente que não for do novo.
+- **Aniversário**: conta só o do cliente (o do subcliente daria desconto em quase toda festa). No mês, aparece um aviso abaixo do campo Cliente; quem vende digita o desconto no "Desconto geral %". Nada é aplicado sozinho.
+- **Orçamentos salvos**: filtros Cliente e Subcliente no lugar da busca. Nome completo mostra só aquele cliente; parte do nome mostra todos os que a contêm.
+- **Ligação**: o JSON do orçamento ganhou `id_cliente` e `subcliente`, opcionais (`FORMATO` continua 1). Renomear o cliente muda o nome nos orçamentos ligados; os sem ligação (antigos) entram pelo nome igual. Excluir cliente não apaga orçamentos.
+- **PDF**: "Referente a: <subcliente>" só se houver. CPF, RG, endereço e demais dados do cliente não vão para o PDF.
+- Limites: CPF e RG ficam em arquivo sem senha no computador; renomear um subcliente não muda orçamentos já salvos.
 
 ## Convenções
 

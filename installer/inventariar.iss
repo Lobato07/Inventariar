@@ -1,6 +1,6 @@
 ; Instalador do Inventariar (Inno Setup 6).
 ; Antes: pyinstaller --noconsole --clean --noconfirm --name Inventariar --icon inventariar/icone.ico --add-data "inventariar/icone.ico;." inventariar/main.py
-; itens.txt e config.txt NÃO vão no instalador: o app cria na 1ª execução, então
+; itens.txt, config.txt e clientes NÃO vão no instalador: o app cria na 1ª execução, então
 ; reinstalar/atualizar/desinstalar nunca apaga os dados do usuário.
 
 ; versão lida de inventariar\versao.py (linha: VERSAO = "x.y.z"), fonte única
@@ -35,7 +35,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; Excludes: dados criados ao testar o .exe em dist\ não podem entrar no pacote
-Source: "..\dist\Inventariar\*"; Excludes: "itens.txt,config.txt,orcamentos"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Inventariar\*"; Excludes: "itens.txt,config.txt,clientes,orcamentos"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Inventariar"; Filename: "{app}\Inventariar.exe"

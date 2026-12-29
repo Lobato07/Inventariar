@@ -1,6 +1,7 @@
 """Fluxo da tela, com as caixas de mensagem e a pasta de dados trocadas."""
 import sys
 import tkinter as tk
+from datetime import date
 from decimal import Decimal as D
 from pathlib import Path
 
@@ -25,7 +26,8 @@ def tk_root():  # um só Tk: criar vários no mesmo processo falha às vezes no 
 @pytest.fixture
 def app(tk_root, tmp_path, monkeypatch):
     for nome, valor in {"ITENS": tmp_path / "itens.txt", "CONFIG": tmp_path / "config.txt",
-                        "ORCAMENTOS": tmp_path / "orc", "SALVOS": tmp_path / "orc" / "salvos"}.items():
+                        "CLIENTES": tmp_path / "clientes", "ORCAMENTOS": tmp_path / "orc",
+                        "SALVOS": tmp_path / "orc" / "salvos"}.items():
         monkeypatch.setattr(main, nome, valor)
     monkeypatch.setattr(main.atualizacao, "verificar", lambda _: None)
     monkeypatch.setattr(main.os, "startfile", lambda _: None)
@@ -125,7 +127,7 @@ def test_fechar_com_alteracoes(app, monkeypatch):
 
 
 def test_falha_ao_salvar_nao_impede_o_pdf(app, monkeypatch):
-    def falhar(*_):
+    def falhar(*_, **__):
         raise OSError("disco cheio")
     erros = []
     monkeypatch.setattr(main.salvos, "salvar", falhar)
@@ -237,3 +239,114 @@ def test_janela_de_item(app):
     assert app.item_cadastro().codigo == "B1"
     app.excluir_cadastro()
     assert "B1" not in app.itens
+
+
+def cadastrar(app, nome, subclientes="", nascimento="", editar=None):
+    if editar:
+        app.tabela_clientes.selection_set(editar)
+        app.editar_cliente()
+    else:
+        app.novo_cliente()
+    janela = janela_aberta(app)
+    for campo, texto in (("nome", nome), ("subclientes", subclientes), ("nascimento", nascimento)):
+        janela.campos[campo][0].set(texto)
+    janela.salvar()
+    app.root.update()
+    return app.tabela_clientes.selection()[0]
+
+
+def orcar(app, cliente, subcliente=""):
+    app.novo()
+    app.cliente.set(cliente)
+    app.subcliente.set(subcliente)
+    adicionar(app, "P001")
+    assert app.salvar()
+
+
+def titulos(app):
+    return sorted(app.tabela_salvos.set(i, "cliente") for i in app.tabela_salvos.get_children())
+
+
+def test_filtrar_salvos_por_cliente_e_subcliente(app):
+    orcar(app, "alice prado")  # antes do cadastro: ligado pelo nome
+    cadastrar(app, "Alice Prado", "Clara, Pedro")
+    orcar(app, "Alice Prado", "Clara")
+    orcar(app, "Alice Prado", "Bento")  # subcliente fora do cadastro
+    orcar(app, "Alice Prado Souza", "Clara")
+    app.busca_salvos.set("Alice Prado")
+    assert titulos(app) == ["Alice Prado › Bento", "Alice Prado › Clara", "alice prado"]
+    assert app.opcoes_sub == ["Todos", "Bento", "Clara", "Pedro"]
+    app.sub_salvos.set("Clara")
+    assert titulos(app) == ["Alice Prado › Clara"]
+    app.busca_salvos.set("souz")
+    assert titulos(app) == ["Alice Prado Souza › Clara"]  # Clara também existe aqui
+    app.sub_salvos.set("Todos")
+    app.busca_salvos.set("")
+    assert len(titulos(app)) == 4
+
+
+def test_renomear_e_excluir_cliente_mantem_os_orcamentos(app):
+    id = cadastrar(app, "Alice", "Clara")
+    orcar(app, "Alice", "Clara")
+    cadastrar(app, "Alice Prado", "Clara", editar=id)
+    assert (app.cliente.get(), app.subcliente.get()) == ("Alice Prado", "Clara") and not app.alterado()
+    assert titulos(app) == ["Alice Prado › Clara"]
+    escolher_salvo(app)
+    app.abrir_salvo()
+    assert app.cliente.get() == "Alice Prado" and not app.alterado()
+
+    app.tabela_clientes.selection_set(id)
+    app.excluir_cliente()
+    assert not app.clientes and len(app.salvos) == 1 and app.salvos[0].subcliente == "Clara"
+    assert app.subcliente.get() == "Clara" and not app.alterado()
+
+
+def test_trocar_de_cliente_limpa_o_subcliente(app):
+    cadastrar(app, "Alice", "Clara")
+    cadastrar(app, "Bia", "Caio")
+    app.cliente.set("Alice")
+    app.subcliente.set("Clara")
+    app.cliente.set("Bia")
+    assert app.subcliente.get() == "" and app.sugerir_subclientes() == ["Caio"]
+    app.subcliente.set("Caio")
+    app.cliente.set("Sem cadastro")
+    assert app.subcliente.get() == "" and app.sugerir_subclientes() == []
+
+
+def test_aviso_de_aniversario(app):
+    hoje = date.today()
+    cadastrar(app, "Alice Prado", nascimento=f"01/{hoje.month:02}/1980")
+    cadastrar(app, "Bia", nascimento=f"01/{hoje.month % 12 + 1:02}/1980")
+    app.cliente.set("Alice Prado")
+    assert app.erro_cliente.cget("text") == "Alice faz aniversário este mês (dia 1)"
+    assert app.desc_geral.get() == "0"
+    app.cliente.set("Bia")
+    assert app.erro_cliente.cget("text") == ""
+
+
+def test_duplicar_limpa_cliente_e_subcliente(app):
+    orcar(app, "Alice", "Clara")
+    escolher_salvo(app)
+    app.abrir_salvo(duplicar=True)
+    assert app.cliente.get() == app.subcliente.get() == ""
+    app.salvo = app.estado()
+
+
+def test_lista_de_clientes_sugere_pelo_que_foi_digitado(app):
+    cadastrar(app, "Érica")
+    cadastrar(app, "Bia")
+    for texto, esperado in (("", ["Bia", "Érica"]), ("eri", ["Érica"]), ("Bia", ["Bia", "Érica"]),
+                            ("zzz", ["Bia", "Érica"])):
+        app.cliente.set(texto)
+        assert app.sugerir_clientes() == esperado
+
+
+def test_escolher_todos_limpa_o_filtro_de_cliente(app):
+    orcar(app, "Alice")
+    orcar(app, "Bia")
+    app.busca_salvos.set("Bia")
+    assert titulos(app) == ["Bia"]
+    app.campo_filtro_cliente.set("Todos")
+    app.campo_filtro_cliente.event_generate("<<ComboboxSelected>>")
+    app.root.update()
+    assert app.busca_salvos.get() == "" and titulos(app) == ["Alice", "Bia"]

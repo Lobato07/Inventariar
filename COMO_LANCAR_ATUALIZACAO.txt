@@ -91,7 +91,7 @@ SE DER ERRADO
 
 OBSERVAÇÕES
 -----------
-- Os dados dos usuários (itens.txt, config.txt e a pasta orcamentos)
-  nunca são apagados pela atualização.
+- Os dados dos usuários (itens.txt, config.txt e as pastas clientes e
+  orcamentos) nunca são apagados pela atualização.
 - Sem internet o programa funciona normalmente; só não verifica
   atualizações.

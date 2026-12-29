@@ -4,6 +4,7 @@ from decimal import Decimal as D
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "inventariar"))
+import pdf  # noqa: E402
 from orcamento import Item  # noqa: E402
 from pdf import gerar_pdf, montar_resumo, montar_tabela  # noqa: E402
 
@@ -18,6 +19,17 @@ def test_gera_pdf_com_nome_esperado(tmp_path):
     caminho = gerar_pdf(tmp_path / "orcamentos", "Minha Empresa", "João Silva", LINHAS, D("5"), AGORA)
     assert caminho == tmp_path / "orcamentos" / "orcamento_João Silva_2026-12-17_0905.pdf"
     assert caminho.read_bytes().startswith(b"%PDF")
+
+
+def test_subcliente_so_aparece_quando_ha(tmp_path, monkeypatch):
+    textos = []
+    original = pdf.FPDF.cell
+    monkeypatch.setattr(pdf.FPDF, "cell", lambda self, w=None, h=None, text="", *a, **k:
+                        textos.append(text) or original(self, w, h, text, *a, **k))
+    gerar_pdf(tmp_path, "Empresa", "Alice", LINHAS, D("0"), AGORA)
+    assert not [t for t in textos if t.startswith("Referente")]
+    gerar_pdf(tmp_path, "Empresa", "Alice", LINHAS, D("0"), AGORA, subcliente="Clara")
+    assert "Orçamento para: Alice" in textos and "Referente a: Clara" in textos
 
 
 def test_nao_sobrescreve_e_limpa_nome_do_cliente(tmp_path):
