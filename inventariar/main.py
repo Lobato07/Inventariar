@@ -91,6 +91,8 @@ def aplicar_estilo(root):
     e.configure("TButton", background=PAINEL, padding=(px(12), px(6)), relief="solid", borderwidth=1)
     e.map("TButton", background=[("disabled", FUNDO), ("active", SELECAO)],
           foreground=[("disabled", DESATIVADO)], bordercolor=[("focus", DESTAQUE)])
+    e.configure("Barra.TButton", foreground=TEXTO_SUAVE, font=(FONTE, 9), padding=(px(10), px(3)))
+    e.map("Barra.TButton", background=[("disabled", PAINEL)])
     e.configure("Principal.TButton", background=DESTAQUE, foreground=PAINEL, bordercolor=DESTAQUE,
                 lightcolor=DESTAQUE, darkcolor=DESTAQUE, focuscolor=PAINEL, font=(FONTE, 10, "bold"))
     e.map("Principal.TButton", background=[("disabled", CABECALHO), ("active", DESTAQUE_ESCURO)],
@@ -251,6 +253,9 @@ class App:
             aba = ttk.Frame(self.abas, padding=self.px(14))
             self.abas.add(aba, text=titulo)
             montar(aba)
+        self.botao_atualizacao = ttk.Button(self.abas, style="Barra.TButton",
+                                            command=lambda: self.verificar_atualizacao(avisar=True))
+        self.botao_atualizacao.place(relx=1, x=-self.px(14), y=self.px(6), anchor="ne")
 
         try:
             self.usuario.set(ler_usuario())
@@ -261,7 +266,7 @@ class App:
         self.recarregar_clientes()
         self.redesenhar()
         root.protocol("WM_DELETE_WINDOW", self.fechar)
-        self.em_segundo_plano(lambda: atualizacao.verificar(VERSAO), self.oferecer_atualizacao)
+        self.verificar_atualizacao()
 
     # montagem das telas
 
@@ -477,23 +482,44 @@ class App:
                 depois(resultado[0])
         self.root.after(300, esperar)
 
+    def verificar_atualizacao(self, avisar=False):
+        """Com avisar (pelo botão), conta também quando não há versão nova ou quando não deu para verificar."""
+        self.botao_atualizacao.config(text="Verificando...", state="disabled")
+        self.em_segundo_plano(lambda: atualizacao.verificar(VERSAO), lambda r: self.ao_verificar(r, avisar))
+
+    def ao_verificar(self, resultado, avisar):
+        self.botao_atualizacao.config(text="Verificar atualização", state="normal")
+        if isinstance(resultado, Exception):
+            if avisar:
+                self.falha_atualizacao("Não foi possível verificar se há versão nova.", resultado)
+        elif resultado:
+            self.oferecer_atualizacao(resultado)
+        elif avisar:
+            messagebox.showinfo(TITULO, f"Você já usa a versão mais recente ({VERSAO}).", parent=self.root)
+
+    def falha_atualizacao(self, texto, motivo):
+        if messagebox.askyesno(TITULO, f"{texto}\n\nMotivo: {motivo}\n\nConfira a internet e tente de novo. "
+                                       "Quer abrir a página de download no navegador?",
+                               icon="warning", parent=self.root):
+            os.startfile(atualizacao.PAGINA)
+
     def oferecer_atualizacao(self, nova):
-        if not nova:
-            return
         versao, url = nova
         if not messagebox.askyesno(TITULO, f"Nova versão {versao} disponível (você usa a {VERSAO}).\n\n"
                                            "Atualizar agora? O Inventariar será fechado e aberto de novo.",
                                    parent=self.root):
             return
+        self.botao_atualizacao.config(state="disabled")
         self.root.config(cursor="watch")
         self.root.title(f"{TITULO} - baixando atualização...")
         self.em_segundo_plano(lambda: atualizacao.baixar(url), self.instalar_atualizacao)
 
     def instalar_atualizacao(self, instalador):
+        self.botao_atualizacao.config(state="normal")
         self.root.config(cursor="")
         self.root.title(f"{TITULO} {VERSAO}")
         if isinstance(instalador, Exception):
-            return self.erro(f"Não foi possível baixar a atualização:\n{instalador}\n\nTente de novo mais tarde.")
+            return self.falha_atualizacao("Não foi possível baixar a atualização.", instalador)
         if not self.pode_descartar():
             return
         subprocess.Popen([str(instalador), "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"])

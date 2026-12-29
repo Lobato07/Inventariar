@@ -350,3 +350,33 @@ def test_escolher_todos_limpa_o_filtro_de_cliente(app):
     app.campo_filtro_cliente.event_generate("<<ComboboxSelected>>")
     app.root.update()
     assert app.busca_salvos.get() == "" and titulos(app) == ["Alice", "Bia"]
+
+
+def test_verificar_atualizacao_ao_abrir_e_pelo_botao(app, monkeypatch):
+    avisos, ofertas, abertos = [], [], []
+    monkeypatch.setattr(main.messagebox, "showinfo", lambda _, texto, **k: avisos.append(texto))
+    monkeypatch.setattr(main.messagebox, "askyesno", lambda _, texto, **k: avisos.append(texto) or True)
+    monkeypatch.setattr(main.os, "startfile", abertos.append)
+    monkeypatch.setattr(app, "oferecer_atualizacao", ofertas.append)
+    for resultado in (None, OSError("sem rede")):  # ao abrir: sem incomodar
+        app.ao_verificar(resultado, avisar=False)
+    assert not avisos and not ofertas
+    app.ao_verificar(None, avisar=True)
+    assert "mais recente" in avisos.pop()
+    app.ao_verificar(OSError("sem rede"), avisar=True)
+    assert "sem rede" in avisos.pop() and abertos == [main.atualizacao.PAGINA]
+    app.ao_verificar(("9.0.0", "url"), avisar=False)
+    assert ofertas == [("9.0.0", "url")] and not avisos
+
+
+def test_botao_de_atualizacao_espera_a_verificacao(app, monkeypatch):
+    tarefas = []
+    monkeypatch.setattr(app, "em_segundo_plano", lambda tarefa, depois: tarefas.append((tarefa, depois)))
+    monkeypatch.setattr(main.messagebox, "showinfo", lambda *a, **k: None)
+    app.ao_verificar(None, avisar=False)
+    app.botao_atualizacao.invoke()
+    app.botao_atualizacao.invoke()  # desativado: não verifica duas vezes ao mesmo tempo
+    assert len(tarefas) == 1
+    tarefa, depois = tarefas[0]
+    depois(tarefa())
+    assert app.botao_atualizacao.instate(["!disabled"])

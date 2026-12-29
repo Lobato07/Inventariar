@@ -13,7 +13,8 @@ App desktop (Windows) para criar orçamentos de forma simples. Público: qualque
 ## Stack
 
 - **Python 3.12** + **Tkinter** (stdlib, sem dependência de GUI externa).
-- **fpdf2** para gerar o PDF (única dependência de runtime; o Pillow, que vem com ele, mostra o ícone na tela).
+- **fpdf2** para gerar o PDF (o Pillow, que vem com ele, mostra o ícone na tela).
+- **truststore** para conferir o certificado do GitHub pelo Windows na atualização. São as duas únicas dependências de runtime.
 - **PyInstaller** para empacotar em `.exe` (onedir).
 - **Inno Setup** para o instalador: usuário escolhe a pasta de instalação, cria atalho na área de trabalho.
 
@@ -92,7 +93,7 @@ installer/
 ## Comandos
 
 ```
-pip install fpdf2 pyinstaller pytest
+pip install fpdf2 truststore pyinstaller pytest
 python -m pytest
 python inventariar/main.py
 pyinstaller --noconsole --clean --noconfirm --name Inventariar --icon inventariar/icone.ico --add-data "inventariar/icone.ico;." inventariar/main.py   # gera dist/Inventariar/
@@ -181,6 +182,16 @@ Desenho e plano: `docs/superpowers/specs/2026-12-29-clientes-design.md` e `docs/
 - **Ligação**: o JSON do orçamento ganhou `id_cliente` e `subcliente`, opcionais (`FORMATO` continua 1). Renomear o cliente muda o nome nos orçamentos ligados; os sem ligação (antigos) entram pelo nome igual. Excluir cliente não apaga orçamentos.
 - **PDF**: "Referente a: <subcliente>" só se houver. CPF, RG, endereço e demais dados do cliente não vão para o PDF.
 - Limites: CPF e RG ficam em arquivo sem senha no computador; renomear um subcliente não muda orçamentos já salvos.
+
+## Versão 1.4.1 (29/12/2026)
+
+Um usuário não recebeu o aviso da 1.4.0. Onde divergir das decisões acima, vale o que está aqui.
+
+- **Causa provável** (não confirmada no computador dele): o Python só aceita os certificados raiz já instalados no Windows; sem o "ISRG Root X1", usado pelo GitHub, a verificação falhava em silêncio. Reproduzido com sites de raízes não instaladas.
+- **Conexão** (`atualizacao.conectar`): certificado conferido pelo Windows (`truststore`), que busca a raiz que faltar. Nunca desligar a conferência. Espera de até 15 s.
+- **Botão "Verificar atualização"** no alto da janela: diz se já é a versão mais recente ou mostra o motivo da falha e oferece a página de download. Ao abrir, a verificação continua sem avisar falhas.
+- `atualizacao.verificar` levanta o erro; quem decide se mostra é a tela (`ao_verificar`).
+- Quem tem o problema numa versão até a 1.4.0 precisa instalar uma vez à mão.
 
 ## Convenções
 

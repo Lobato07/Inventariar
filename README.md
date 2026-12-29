@@ -53,7 +53,7 @@ O Inventariar está em fase de testes e, neste período, o uso é gratuito. As c
 Não. Na aba Itens, clique em **Abrir itens.txt** e cole sua lista, com um item por linha no formato `codigo;nome;preco`. Depois, clique em **Recarregar**.
 
 **Como recebo as novidades?**
-Ao abrir, o app avisa quando há versão nova e pergunta se você quer atualizar. Seus itens e orçamentos são mantidos.
+Ao abrir, o app avisa quando há versão nova e pergunta se você quer atualizar. Você também pode clicar em **Verificar atualização**, no alto da janela. Seus itens e orçamentos são mantidos.
 
 **Onde ficam os PDFs?**
 Na aba Orçamentos salvos, clique em **Abrir pasta dos PDFs**.
